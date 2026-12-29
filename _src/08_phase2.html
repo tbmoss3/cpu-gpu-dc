@@ -1,0 +1,74 @@
+
+/* =====================================================================
+   PHASE 2 — THE VON NEUMANN CYCLE
+   A tiny teaching machine: 16 words of memory, 8 registers, 4 flags.
+   Program: ADDI R1, 5 ; ADDI R2, 7 ; ADD R3, R1, R2 ; STORE [20], R3
+   Stored-program: code and data share one memory. Harvard mode splits it.
+   ===================================================================== */
+const VM = {
+  mem: new Array(32).fill(0), reg: { R0:0, R1:0, R2:0, R3:0, R4:0 }, pc: 0, ir: 0, mar: 0, mdr: 0, flags: {Z:0, N:0},
+  prog: [
+    { op:'ADDI', rd:'R1', a:5,  txt:'R1 ← 5' },
+    { op:'ADDI', rd:'R2', a:7,  txt:'R2 ← 7' },
+    { op:'ADD',  rd:'R3', rs:'R1', rt:'R2', txt:'R3 ← R1 + R2' },
+    { op:'STORE', addr:20, rs:'R3', txt:'mem[20] ← R3' },
+    { op:'HALT', txt:'HALT' },
+  ],
+};
+const OPCODE = { ADDI:'0010', ADD:'0001', STORE:'0011', HALT:'1111' };
+function bin(n, w){ return n.toString(2).padStart(w, '0'); }
+function encodeInstr(i){
+  const p = VM.prog[i];
+  if (p.op === 'ADDI') return OPCODE.ADDI + bin(+p.rd.slice(1), 3) + '0' + bin(p.a, 8);
+  if (p.op === 'ADD')   return OPCODE.ADD  + bin(+p.rd.slice(1), 3) + bin(+p.rs.slice(1), 3) + bin(+p.rt.slice(1), 3) + '0';
+  if (p.op === 'STORE') return OPCODE.STORE + bin(p.addr, 5) + bin(+p.rs.slice(1), 3) + '0';
+  return OPCODE.HALT + '0'.repeat(12);
+}
+function vmReset(){
+  VM.mem.fill(0); VM.prog.forEach((_, i) => VM.mem[i] = parseInt(encodeInstr(i), 2));
+  Object.keys(VM.reg).forEach(k => VM.reg[k] = 0); VM.pc = 0; VM.ir = 0; VM.mar = 0; VM.mdr = 0; VM.flags = {Z:0, N:0};
+}
+vmReset();
+const RN = ['R0','R1','R2','R3','R4'];
+function buildCycle(){
+  clearWorld(); grid.visible = false;
+  const S = 3.2;                                     // scale: 1 memory word = S world units
+  // memory column on the left, 32 words
+  const memG = group(-8, 0, 0); world.add(memG);
+  const cells = [];
+  for (let a = 0; a < 32; a++){
+    const c = group(0, (15 - a) * .55, 0); memG.add(c);
+    const m = box(2.6, .48, 1.6, M.std(0x1b2b40, {r:.5}), 0, 0, 0); c.add(m); cells.push(m);
+    addLabel(c, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'});
+  }
+  addLabel(memG, 'MEMORY  (code and data in one place)', 0, 9.6, 0, {size:12});
+  register(memG, { name:'Memory', sub:'stored program', what:'All 32 words hold instructions and data alike. Words 0–4 are the program; word 20 holds the result. Because they share one bus, the CPU can never read an instruction and a data word in the same trip — the von Neumann bottleneck.', why:'One memory for code and data is what makes a computer general-purpose: a program is just data, so it can be loaded, saved and even modified like any other data.', specs:[['Words','32'],['Word width','16 bits (teaching machine)'],['Program','5 instructions at 0–4'],['Data','result stored at address 20']], sits:'Left side. The memory address register selects which word the bus reads.', src:[SRC.sdm] });
+  // CPU block on the right
+  const cpu = group(7, 0, 0); world.add(cpu);
+  cpu.add(box(9, 9, .6, M.std(0x18233a, {r:.7}), 0, 4.5, -.5));
+  const mkReg = (name, x, y, w=2.4, h=1) => { const g = group(x, y, .1); g.add(box(w, h, .5, M.std(0x1d2a3a), 0, 0, 0)); const t = addLabel(g, `${name}`, 0, .62, .4, {size:10, bg:'rgba(0,0,0,0)'}); const v = addLabel(g, '0', 0, -.1, .4, {size:13, color:'#5ee1a0'}); g.userData.val = v; return g; };
+  const rPC = mkReg('PC', -2.8, 7.6), rIR = mkReg('IR', 2.8, 7.6), rMAR = mkReg('MAR', -2.8, 5.6), rMDR = mkReg('IR', 2.8, 5.6);
+  rMDR.children[0].material = M.std(0x1d2a3a); rMDR.children[1].visible = false; addLabel(rMDR, 'MDR', 0, .62, .4, {size:10, bg:'rgba(0,0,0,0)'});
+  const rRegs = RN.map((n, i) => mkReg(n, -2.9 + i * 1.45, 3.2, 1.3, 1));
+  const cu = group(0, 1.1, .1); cpu.add(cu); cu.add(box(3.4, 1.1, .5, M.std(0x2a1f44))); addLabel(cu, 'Control unit', 0, 0, .4, {size:11, bg:'rgba(0,0,0,0)'});
+  const alu = group(3, 1.1, .1); cpu.add(alu);
+  alu.add(box(2.6, 1.5, .5, M.std(0x3a2a14))); addLabel(alu, 'ALU', 0, 0, .4, {size:13, bg:'rgba(0,0,0,0)'});
+  const aluGl = box(2.6, 1.5, .52, M.glow(C.warn, {i:0}), 0, 0, 0); alu.add(aluGl); aluGl.material.transparent = true; aluGl.material.opacity = 0;
+  register(cpu, { name:'CPU', sub:'control unit + ALU + registers', what:'The CPU is a tight loop: fetch the instruction the PC points at, decode it, execute it, write the result back, increment the PC, repeat. All of its inputs and outputs cross the same memory bus.', why:'Keeping tiny, extremely fast storage (registers) next to the ALU means most work never has to leave the chip.', specs:[['Registers','PC, IR, MAR, MDR + 5 general registers'],['ALU ops','ADD, ADDI (teaching set)'],['Clock','One step per cycle below']], sits:'Right side. The buses connect it to memory on the left.', src:[SRC.sdm] });
+  addLabel(cpu, 'CPU', 0, 9.4, .3, {size:13});
+  // buses: address (left/top), data (right/bottom), control (middle)
+  const BUSM = M.std(0x5a7088, {r:.4, m:.5});
+  const busA = group(); world.add(busA); busA.add(box(11, .3, .5, BUSM, -1, 6.6, 0));
+  const busC = group(); world.add(busC); busC.add(box(11, .3, .5, BUSM, -1, 4.5, 0));
+  const busD = group(); world.add(busD); busD.add(box(11, .3, .5, BUSM, -1, 2.4, 0));
+  // labels float in front of the bars (z=.6), larger with a solid backing, staggered along x so they never stack
+  const lab = (g, t, x) => addLabel(g, t, x, 0, .6, {size:12, bg:'rgba(7,9,13,.92)'});
+  lab(busA, 'ADDRESS BUS', 7.5); lab(busC, 'CONTROL LINES', 3.2); lab(busD, 'DATA BUS', -1.5);
+  register(busA, DS.bus); register(busD, DS.bus); register(busC, DS.bus);
+  const pA = packetStream(busA, [[-6.4, 6.6, 0], [5, 6.6, 0]], {color:C.gold, n:10, speed:0, size:.1}); pA.on = false;
+  const pD = packetStream(busD, [[5, 2.4, 0], [-6.4, 2.4, 0]], {color:C.green, n:10, speed:0, size:.1}); pD.on = false;
+  const pC = packetStream(busC, [[5, 4.5, 0], [-6.4, 4.5, 0]], {color:C.violet, n:8, speed:0, size:.09}); pC.on = false;
+  const lit = (b, c, k) => { b.children[0].material.emissive.setHex(c); b.children[0].material.emissiveIntensity = k; };
+  const core = { cells, rPC, rIR, rMAR, rMDR, rRegs, aluGl, pA, pD, pC, lit, busA, busD, busC, memG, cpu };
+  const labelOf = g => g.children.find(x => x.isSprite && x.userData.val !== undefined) || g.children[1];
+  // ... continued in 09_phase2b

@@ -1,0 +1,1141 @@
+<!-- ===== 01_head.html ===== -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>CPU · GPU · Data Center — an interactive 3D explainer</title>
+<meta name="description" content="Fly through a computer from silicon to data center. Click any part to learn what it does. Watch a program execute one clock at a time. See how a data center serves an LLM.">
+<style>
+:root{
+  --bg:#07090d; --panel:#0f1319; --panel2:#151b24; --line:#232c38; --ink:#e8edf3; --muted:#8a96a6;
+  --accent:#5ee1a0; --accent2:#6fb3ff; --warn:#ffb454; --hot:#ff6b5e; --r:10px; --fs:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:400 var(--fs)/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+canvas{display:block}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:56px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 410px;grid-template-areas:"top top" "view panel"}
+#top{grid-area:top;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel);z-index:20;position:relative}
+#top .brand{font-weight:700;letter-spacing:.02em;white-space:nowrap;font-size:17px}
+#top .brand small{color:var(--muted);font-weight:500;margin-left:8px;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase}
+#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+#tabs::-webkit-scrollbar{display:none}
+.tab{padding:8px 14px;border-radius:8px;color:var(--muted);white-space:nowrap;font-weight:600;font-size:14px;border:1px solid transparent}
+.tab:hover{color:var(--ink);background:var(--panel2)}
+.tab.active{color:var(--ink);background:var(--panel2);border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
+#view{grid-area:view;position:relative;min-width:0;min-height:0;background:radial-gradient(1200px 700px at 50% 40%,#0b1018 0%,var(--bg) 70%)}
+#c3d{position:absolute;inset:0;width:100%;height:100%;outline:none;touch-action:none}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(15,19,25,.86);border:1px solid var(--line);padding:6px 13px;border-radius:999px;font-size:13px;color:var(--muted);pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .3s;z-index:12}
+#hint.on{opacity:1}
+#panel{grid-area:panel;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:22px 24px 32px;position:relative;z-index:15}
+#panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+#tip{position:absolute;pointer-events:none;background:rgba(15,19,25,.94);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;z-index:30;transform:translate(-50%,-135%);white-space:nowrap;opacity:0;transition:opacity .12s;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#tip.on{opacity:1}#tip b{color:var(--accent)}
+.ov{position:absolute;z-index:25;background:rgba(15,19,25,.92);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;backdrop-filter:blur(8px);box-shadow:0 10px 40px rgba(0,0,0,.5);font-size:14px}
+.ov h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;font-weight:600}
+#state-panel{left:16px;top:16px;width:250px;max-height:calc(100% - 150px);overflow-y:auto}
+#state-panel::-webkit-scrollbar{width:6px}#state-panel::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+#reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+#reg-grid div{display:flex;justify-content:space-between;border-bottom:1px dashed #1c242f;padding:2px 0}
+#reg-grid span:first-child{color:var(--muted)}
+#reg-grid span:last-child{font-variant-numeric:tabular-nums}
+#reg-grid div.hot span{color:var(--accent);font-weight:700}
+#mem{margin-top:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5}
+#mem .row{display:grid;grid-template-columns:30px 1fr;gap:8px;padding:1px 4px;border-radius:3px;white-space:nowrap}
+#mem .row span:last-child{overflow:hidden;text-overflow:ellipsis}
+#mem .row .a{color:var(--muted)}
+#mem .row.pc{color:var(--accent);font-weight:700}
+#mem .row.hot{background:rgba(94,225,160,.10)}
+#clockbox{position:absolute;right:16px;top:16px;min-width:190px}
+#clockbox .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--accent)}
+#clockbox .sub{color:var(--muted);font-size:12.5px}
+#phase-label{position:absolute;left:230px;top:14px;right:16px;text-align:center;pointer-events:none;z-index:10}
+#phase-label .t{font-size:17px;font-weight:700;letter-spacing:.02em}
+#phase-label .d{font-size:13px;color:var(--muted);max-width:520px;margin-top:2px}
+#controls{left:16px;bottom:16px;right:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px}
+#controls .btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-weight:600;font-size:14px;min-height:38px}
+#controls .btn:hover{border-color:#34445a}
+#controls .btn.primary{background:var(--accent);color:#062016;border-color:var(--accent)}
+#controls .btn:disabled{opacity:.4;cursor:not-allowed}
+#controls .speed{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:130px;height:4px;background:var(--line);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #062016}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #062016}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{padding:8px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--panel2);color:var(--accent)}
+#tourbox{right:16px;bottom:16px;width:min(380px,calc(100% - 32px))}
+#tourbox .tt{font-size:16px;font-weight:700;margin-bottom:4px}
+#tourbox .tx{color:#c6cfda;line-height:1.55;font-size:14px}
+#tourbox .nav{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:12px}
+#tourbox .nav .n{color:var(--muted);font-size:12.5px}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:6px}
+#panel h1{font-size:24px;line-height:1.2;margin-bottom:6px;font-weight:700;letter-spacing:-.01em}
+#panel h2{font-size:16px;margin:20px 0 6px;font-weight:700}
+#panel p{color:#c6cfda;margin:8px 0;font-size:14.5px}
+#panel .lead{font-size:15.5px;color:var(--ink)}
+#panel ul{margin:8px 0 8px 18px;color:#c6cfda;font-size:14.5px}
+#panel li{margin:4px 0}
+#panel code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:var(--panel2);padding:1px 5px;border-radius:4px}
+.spec{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
+.spec td{padding:6px 0;border-bottom:1px solid #1a212b;vertical-align:top}
+.spec td:first-child{color:var(--muted);width:42%;padding-right:10px}
+.spec td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+/* spec key/value rows */
+.kv{display:grid;grid-template-columns:minmax(0,42%) 1fr;gap:0 14px;margin:8px 0;font-size:14px}
+.kv>div{display:contents}
+.kv span{color:var(--muted);padding:6px 0;border-bottom:1px solid #1a212b;line-height:1.4}
+.kv b{font-weight:600;padding:6px 0;border-bottom:1px solid #1a212b;text-align:right;font-variant-numeric:tabular-nums;line-height:1.4}
+@media (max-width:760px){.kv{grid-template-columns:1fr;gap:0}.kv b{text-align:left;border-bottom:none;padding-top:0}.kv span{border-bottom:none;padding-bottom:0}}
+.sim{display:inline-block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border:1px solid rgba(255,180,84,.4);padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.src{font-size:12.5px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:10px;line-height:1.6}
+.src a{word-break:break-all}
+.note{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 12px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px;color:#c6cfda}
+.note.w{border-left-color:var(--warn)}
+.nav-list{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.nav-list button{padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:#c6cfda;font-weight:600}
+.nav-list button:hover,.nav-list button.on{border-color:var(--accent);color:var(--accent)}
+.big-btn{display:block;width:100%;padding:12px 16px;border-radius:10px;background:var(--accent);color:#062016;font-weight:700;font-size:15px;text-align:center;margin:12px 0}
+.big-btn:hover{filter:brightness(1.08)}
+.ghost-btn{display:block;width:100%;padding:11px 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:14px;text-align:center;margin:8px 0}
+.ghost-btn:hover{border-color:#34445a}
+.meter{margin:10px 0}
+.meter .l{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:4px}
+.meter .l b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.meter .bar{height:8px;background:#1a212b;border-radius:4px;overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .15s linear}
+.meter .bar i.w{background:var(--warn)}.meter .bar i.h{background:var(--hot)}
+#bottleneck{right:16px;bottom:76px;width:min(270px,calc(100% - 32px))}
+#bottleneck .t{font-weight:700;font-size:15px;margin-bottom:2px}
+#bottleneck .d{color:var(--muted);font-size:13px}
+#bottleneck .verdict{margin-top:10px;font-size:14px;font-weight:600}
+#bottleneck .verdict.ok{color:var(--accent)}#bottleneck .verdict.bad{color:var(--hot)}
+.chart{margin:10px 0}
+.chart .cr{display:grid;grid-template-columns:120px 1fr 80px;gap:10px;align-items:center;font-size:13px;margin:5px 0}
+.chart .cr .n{color:#c6cfda;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart .cr .b{height:10px;background:#1a212b;border-radius:5px;overflow:hidden}
+.chart .cr .b i{display:block;height:100%;border-radius:5px}
+.chart .cr .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+#loading{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted);font-size:14px}
+#loading .sp{width:36px;height:36px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;font-weight:700;margin-right:6px;vertical-align:middle}
+.badge.res{background:rgba(255,110,94,.15);color:#ff8f84;border:1px solid rgba(255,110,94,.3)}
+.badge.com{background:rgba(94,225,160,.15);color:var(--accent);border:1px solid rgba(94,225,160,.3)}
+.badge.sca{background:rgba(111,179,255,.15);color:var(--accent2);border:1px solid rgba(111,179,255,.3)}
+#loadfail{position:fixed;inset:0;background:var(--bg);z-index:99;display:none;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--muted)}
+#dc-tabs{position:absolute;left:16px;top:16px;z-index:25;display:flex;flex-direction:column;gap:6px;width:200px}
+#dc-tabs button{padding:8px 13px;border-radius:8px;background:rgba(15,19,25,.92);border:1px solid var(--line);font-weight:600;font-size:13.5px;color:var(--muted)}
+#dc-tabs button.on{color:var(--accent);border-color:var(--accent)}
+.m-only{display:none}
+@media (max-width:980px){
+  #app{grid-template-columns:1fr;grid-template-rows:52px minmax(0,1fr) auto;grid-template-areas:"top" "view" "panel"}
+  #top{padding:0 12px;gap:10px}
+  #top .brand small{display:none}
+  .tab{padding:7px 11px;font-size:13px}
+  #panel{border-left:0;border-top:1px solid var(--line);height:36vh;padding:16px 16px 24px}
+  #panel.closed{display:none}
+  .m-only{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+  .m-only.on{color:var(--accent);border-color:var(--accent)}
+  #view{min-height:260px}
+  #state-panel{width:222px;left:10px;top:10px;padding:10px 12px}
+  #reg-grid{font-size:12px}
+  #clockbox{right:10px;top:10px;min-width:140px;padding:10px 12px}#clockbox .big{font-size:22px}
+  #controls{left:10px;right:10px;bottom:10px;gap:8px;padding:8px 10px}
+  #controls .btn{padding:7px 11px;font-size:13px;min-height:34px}
+  input[type=range]{width:90px}
+  #bottleneck{right:10px;bottom:70px;width:min(290px,calc(100% - 20px))}
+  #tourbox{right:10px;bottom:10px}
+  #phase-label{top:6px}#phase-label .d{display:none}#phase-label .t{font-size:14px}
+  #panel h1{font-size:20px}
+  #dc-tabs{left:10px;top:44px}
+  .chart .cr{grid-template-columns:90px 1fr 64px;font-size:12px}
+}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="loading"><div class="sp"></div><div>Loading 3D engine…</div></div>
+<div id="loadfail"><div><b style="color:var(--ink)">Could not load the 3D engine.</b><br>This page loads Three.js from a CDN, so it needs an internet connection.<br><button class="ghost-btn" style="margin-top:14px" onclick="location.reload()">Retry</button></div></div>
+<div id="app">
+  <header id="top">
+    <div class="brand">CPU · GPU · DC <small>how a computer works</small></div>
+    <nav id="tabs" aria-label="Scenes"></nav>
+    <button class="m-only" id="mpanel" aria-label="Toggle info panel">ⓘ Info</button>
+  </header>
+  <main id="view">
+    <canvas id="c3d"></canvas>
+    <div id="phase-label"><div class="t"></div><div class="d"></div></div>
+    <div id="state-panel" class="ov hide">
+      <h4>Registers</h4><div id="reg-grid"></div>
+      <div id="mem"></div>
+    </div>
+    <div id="clockbox" class="ov hide">
+      <h4>Clock</h4><div class="big" id="clk">0</div><div class="sub" id="clk-sub">cycles</div>
+    </div>
+    <div id="bottleneck" class="ov hide">
+      <div class="t">Von Neumann bottleneck</div>
+      <div class="d" id="bn-sub">Memory traffic, simulated</div>
+      <div class="meter"><div class="l"><span>CPU demand</span><b id="bn-demand">—</b></div><div class="bar"><i id="bn-d"></i></div></div>
+      <div class="meter"><div class="l"><span>Memory delivering</span><b id="bn-supply">—</b></div><div class="bar"><i id="bn-s" class="w"></i></div></div>
+      <div class="meter"><div class="l"><span>CPU stalled</span><b id="bn-stall">—</b></div><div class="bar"><i id="bn-st" class="h"></i></div></div>
+      <div class="verdict ok" id="bn-verdict">Fed</div>
+    </div>
+    <div id="dc-tabs" class="hide"></div>
+    <div id="controls" class="ov hide"></div>
+    <div id="tourbox" class="ov hide">
+      <div class="tt"></div><div class="tx"></div>
+      <div class="nav"><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-prev">‹ Back</button><span class="n"></span><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-next">Next ›</button></div>
+    </div>
+    <div id="tip"></div>
+    <div id="hint"></div>
+  </main>
+  <aside id="panel" aria-live="polite"></aside>
+</div>
+
+/* ===== 03_engine.html ===== */
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- basic setup ---------- */
+const $ = s => document.querySelector(s);
+const canvas = $('#c3d');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
+camera.position.set(14, 10, 18);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.addEventListener('start', () => { if (tour.active && tour.playing) tour.pause('free roam'); });
+
+function resize(){
+  const w = canvas.clientWidth || canvas.parentElement.clientWidth, h = canvas.clientHeight || canvas.parentElement.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+/* ---------- lighting ---------- */
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x101418, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(8, 14, 10); scene.add(key);
+const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
+const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
+
+/* ---------- colors ---------- */
+const C = { pcb:0x0d3b2e, pcbDark:0x0a2e24, gold:0xd9a441, silver:0xb9c2cc, dark:0x1b222c, black:0x0e1218,
+  silicon:0x2b3a55, die:0x3a4f78, green:0x5ee1a0, blue:0x6fb3ff, warn:0xffb454, hot:0xff6b5e, violet:0xa98bff,
+  copper:0xc77b3a, plastic:0x11161d, ram:0x1d6b3a, white:0xe8edf3, grey:0x3a4454, teal:0x2fd6c0 };
+
+/* ---------- picking, outline, tooltip, labels ---------- */
+const pickables = [];           // meshes with userData.info
+const raycaster = new THREE.Raycaster(); const pointer = new THREE.Vector2();
+let selected = null, hovered = null;
+function register(obj, info){ obj.userData.info = info; pickables.push(obj); return obj; }
+let outlineBox = null;
+function outline(obj){
+  if (outlineBox){ scene.remove(outlineBox); outlineBox.geometry.dispose(); outlineBox.material.dispose(); outlineBox = null; }
+  if (!obj) return;
+  outlineBox = new THREE.Box3Helper(new THREE.Box3().setFromObject(obj), 0x5ee1a0);
+  outlineBox.material.transparent = true; outlineBox.material.opacity = 0.95; scene.add(outlineBox);
+}
+const tip = $('#tip');
+function pick(e){
+  const r = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1; pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables, true);
+  for (const h of hits){ let o = h.object; while (o && !o.userData.info) o = o.parent; if (o) return o; }
+  return null;
+}
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  const o = pick(e);
+  if (o !== hovered){ hovered = o; canvas.style.cursor = o ? 'pointer' : ''; }
+  if (o){ tip.innerHTML = `<b>${o.userData.info.name}</b>`; tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; tip.classList.add('on'); }
+  else tip.classList.remove('on');
+});
+canvas.addEventListener('pointerleave', () => tip.classList.remove('on'));
+let downAt = null;
+canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const o = pick(e); if (o) select(o);
+});
+
+/* ---------- text labels (sprites) ---------- */
+const labelSprites = [];
+function makeLabel(text, {color='#e8edf3', size=13, bg='rgba(7,9,13,.75)'} = {}){
+  const pad = 6, cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  ctx.font = `600 ${size*2}px ui-sans-serif,system-ui,sans-serif`;
+  const w = Math.ceil(ctx.measureText(text).width) + pad*4, h = size*2 + pad*2;
+  cv.width = w; cv.height = h;
+  ctx.font = `600 ${size*2}px ui-sans-serif,system-ui,sans-serif`;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 8); ctx.fill();
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, pad*2, h/2);
+  const tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
+  const k = 0.011; sp.scale.set(w*k, h*k, 1); sp.renderOrder = 10;
+  labelSprites.push(sp); return sp;
+}
+function clearLabels(){ labelSprites.length = 0; }
+
+/* ---------- camera transitions ---------- */
+const camAnim = {t:1, dur:1.2, from:{p:new THREE.Vector3(), t:new THREE.Vector3()}, to:{p:new THREE.Vector3(), t:new THREE.Vector3()}};
+function flyTo(pos, target, dur=1.3){
+  camAnim.from.p.copy(camera.position); camAnim.from.t.copy(controls.target);
+  camAnim.to.p.copy(pos); camAnim.to.t.copy(target); camAnim.t = 0; camAnim.dur = dur;
+}
+function ease(x){ return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; }
+function frameObject(obj, pad=2.2, dur=1.2){
+  const box = new THREE.Box3().setFromObject(obj); const c = box.getCenter(new THREE.Vector3());
+  const s = box.getSize(new THREE.Vector3()); const r = Math.max(s.x, s.y, s.z) * pad;
+  const dir = new THREE.Vector3(1, 0.75, 1.15).normalize();
+  flyTo(c.clone().add(dir.multiplyScalar(r)), c, dur);
+}
+function framePoints(points, pad=1.5, dur=1.4){
+  const box = new THREE.Box3(); points.forEach(p => box.expandByPoint(p));
+  const c = box.getCenter(new THREE.Vector3()); const s = box.getSize(new THREE.Vector3());
+  const r = Math.max(s.x, s.y, s.z) * pad;
+  flyTo(c.clone().add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(r)), c, dur);
+}
+
+/* ---------- scene registry ---------- */
+const scenes = [];
+let current = null, world = null;
+const updaters = [];
+/* temperature-coloured particle stream along a curve (cooling / heat) */
+function heatParticles(parent, pts, n = 30, {size=.09, speed=.35} = {}){
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(size, 6, 6), new THREE.MeshBasicMaterial({transparent:true, opacity:.85}), n);
+  inst.frustumCulled = false; inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  const off = Array.from({length:n}, () => Math.random());
+  const hot = new THREE.Color(0xff5a2a), cool = new THREE.Color(0x3a7bd5), tmp = new THREE.Color();
+  const d = new THREE.Object3D(); parent.add(inst);
+  updaters.push((dt) => {
+    for (let i = 0; i < n; i++){
+      off[i] = (off[i] + dt * speed * (.6 + (i % 5) * .1)) % 1;
+      d.position.copy(curve.getPointAt(off[i])); d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
+      inst.setColorAt(i, tmp.copy(hot).lerp(cool, off[i]));
+    }
+    inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  });
+  return inst;
+}
+function addScene(def){ scenes.push(def); return def; }
+function clearWorld(){
+  if (world){ scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m.dispose()); } }); }
+  world = new THREE.Group(); scene.add(world);
+  pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; outline(null); tip.classList.remove('on');
+}
+function tick(dt, t){ for (const f of updaters) f(dt, t); }
+
+/* ---------- render loop ---------- */
+const clock = new THREE.Clock();
+let frames = 0, lastWall = performance.now();
+/* real elapsed seconds since the previous frame, for anything that must keep real time (the instruction clock) */
+function wallDt(){ const n = performance.now(), d = Math.min((n - lastWall) / 1000, .25); lastWall = n; return d; }
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (camAnim.t < 1){ camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur); const k = ease(camAnim.t);
+    camera.position.lerpVectors(camAnim.from.p, camAnim.to.p, k); controls.target.lerpVectors(camAnim.from.t, camAnim.to.t, k); }
+  tick(dt, t); controls.update(); renderer.render(scene, camera); frames++;
+}
+window.__cgdc = { frames: () => frames, scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
+addEventListener('error', e => window.__cgdc.errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.reason)));
+
+/* ===== 04_content.html ===== */
+
+/* =====================================================================
+   CONTENT — data sheets. Every number is either (a) a published spec
+   with a named source, or (b) tagged <span class="sim">simulated</span>.
+   ===================================================================== */
+const SRC = {
+  amd9950x: 'AMD Ryzen 9 9950X — <a href="https://www.techpowerup.com/cpu-specs/ryzen-9-9950x.c3649" target="_blank" rel="noopener">TechPowerUp CPU database</a> (vendor specs: 16C/32T, 64 MB L3, 16 MB L2, 170 W TDP, DDR5-5600 dual-channel, 89.6 GB/s)',
+  intel285k: 'Intel Core Ultra 9 285K — <a href="https://www.intel.com/content/www/us/en/products/sku/241060/intel-core-ultra-9-processor-285k-36m-cache-up-to-5-70-ghz/specifications.html" target="_blank" rel="noopener">Intel ARK product page</a> (24 cores: 8P+16E, 36 MB L3, 40 MB L2, 125 W base / 250 W max turbo, DDR5-6400)',
+  rtx5090: 'NVIDIA GeForce RTX 5090 — <a href="https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/" target="_blank" rel="noopener">NVIDIA product page</a> and <a href="https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216" target="_blank" rel="noopener">TechPowerUp GPU database</a> (32 GB GDDR7, 512-bit bus, 21,760 CUDA cores)',
+  gb200: 'NVIDIA GB200 NVL72 — <a href="https://www.nvidia.com/en-us/data-center/gb200-nvl72/" target="_blank" rel="noopener">NVIDIA product page</a> (36 Grace CPUs, 72 Blackwell GPUs, 13.4 TB HBM3E, 576 TB/s, 130 TB/s NVLink)',
+  nvme: 'Samsung 990 PRO 2TB — <a href="https://www.samsung.com/us/memory-storage/nvme-ssd/990-pro-pcie-4-0-nvme-ssd-1tb-sku-mz-v9p2t0b-am/" target="_blank" rel="noopener">Samsung product page</a> (7,450 MB/s read, 6,900 MB/s write, PCIe 4.0 x4, M.2 2280)',
+  hdd: 'Seagate Exos X24 — <a href="https://www.seagate.com/content/dam/seagate/en/content-fragments/products/datasheets/exos-x24/exos-x24-DS2080-2307US-en_US.pdf" target="_blank" rel="noopener">Seagate datasheet</a> (up to 24 TB, SATA 6 Gb/s, helium-sealed, CMR)',
+  ddr5: 'DDR5 SDRAM standard JESD79-5C — <a href="https://www.businesswire.com/news/home/20240417886230/en/JEDEC-Updates-JESD79-5C-DDR5-SDRAM-Standard-Elevating-Performance-and-Security-for-Next-Gen-Technologies" target="_blank" rel="noopener">JEDEC announcement, April 2024</a> (data rates extended to 8800 MT/s in the 5C revision)',
+  pcie6: 'PCI Express 6.0 — <a href="https://pcisig.com/pci-express-6-0-specification" target="_blank" rel="noopener">PCI-SIG</a> (64 GT/s per lane, up to 256 GB/s via x16)',
+  pcie5: 'PCIe 5.0 — <a href="https://www.hp.com/gb-en/shop/tech-insights/pcie-gen-5" target="_blank" rel="noopener">HP tech explainer</a> (32 GT/s per lane, ~63 GB/s each way on x16 after 128b/130b encoding)',
+  atx: 'ATX 3.1 / 12V-2x6 — <a href="https://www.newegg.com/insider/power-supply-technology-in-2026-atx-3-1-pcie-5-0-and-the-future-of-pc-power-delivery" target="_blank" rel="noopener">Newegg insider explainer</a> (12V-2x6 carries up to 600 W on one cable)',
+  usb: 'USB4 Version 2.0 — <a href="https://usb.org/sites/default/files/2022-10/USB-IF%20USB%2080Gbps%20Announcement_FINAL_v2.pdf" target="_blank" rel="noopener">USB-IF announcement, Oct 2022</a> (up to 80 Gbps over USB Type-C)',
+  sdm: 'Intel 64 / IA-32 Software Developer\u2019s Manual — <a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html" target="_blank" rel="noopener">Intel SDM</a> (real instruction formats and register semantics; the toy ISA here is simplified for teaching)',
+};
+
+const DS = {
+  motherboard: { name:'Motherboard', sub:'the city plan',
+    what:'A large printed circuit board that mechanically holds and electrically connects every other part. Copper traces layered inside the board form the buses: wide groups of wires that carry addresses, data and control signals between the CPU, memory and add-in cards.',
+    why:'It exists so components built by different companies at different times can talk over agreed connectors: a socket for the CPU, slots for RAM, PCIe slots for cards, and a chipset that manages the slower traffic (USB, SATA, networking) the CPU does not handle directly.',
+    specs:[['Example','ATX, 12 × 9.6 in (305 × 244 mm)'],['CPU socket (AMD)','AM5, LGA1718'],['CPU socket (Intel)','LGA1851'],['CPU PCIe lanes','Gen 5, 24 lanes (Ryzen 9 9950X)'],['RAM slots','4 × DDR5 DIMM'],['Chipset links','Chipset-dependent: SATA, USB, Ethernet, Wi-Fi']],
+    sits:'Everything mounts to it. The CPU sits near the top-center, RAM to its left/right, PCIe slots below, and the chipset under a heatsink toward the bottom-right.',
+    src:[SRC.amd9950x, SRC.intel285k] },
+  cpu: { name:'CPU — central processing unit', sub:'the part that thinks',
+    what:'The CPU fetches instructions from memory, decodes them, executes them and writes results back. Modern chips hold several cores, each with its own L1/L2 caches, sharing an L3 cache and a memory controller.',
+    why:'It is general-purpose: the same silicon runs a spreadsheet, a compiler or a game. That flexibility costs energy per operation, which is why GPUs and accelerators take over when the same operation is repeated over huge arrays.',
+    specs:[['AMD Ryzen 9 9950X','16 cores / 32 threads, 4.3–5.7 GHz, 170 W TDP'],['Cache (9950X)','1 MB L1 + 16 MB L2 + 64 MB L3 = 80 MB total'],['Intel Core Ultra 9 285K','24 cores (8P+16E), up to 5.7 GHz, 125 W base / 250 W turbo'],['Cache (285K)','36 MB L3, 40 MB L2'],['Process','TSMC 4 nm compute die + 6 nm I/O die (9950X)']],
+    sits:'Center of the motherboard in the socket, under the cooler. It connects straight to RAM and to the top PCIe slot.',
+    src:[SRC.amd9950x, SRC.intel285k] },
+  ram: { name:'RAM — memory', sub:'the scratchpad',
+    what:'DRAM stores each bit as charge on a tiny capacitor with one access transistor. The charge leaks away, so every cell must be read and rewritten (refreshed) many times per second — that is the pulse you see.',
+    why:'It is fast and cheap per bit, and it loses everything when power drops. The CPU cannot work from storage directly; everything it executes must first be copied into RAM.',
+    specs:[['Type','DDR5 SDRAM DIMM, 288 pins'],['Standard data rate','JESD79-5C: up to 8800 MT/s (module speeds vary)'],['Ryzen 9 9950X rated','DDR5-5600, dual-channel, 89.6 GB/s theoretical'],['Cell','1 transistor + 1 capacitor per bit'],['Refresh','All cells refreshed on a rolling schedule; standard interval 64 ms']],
+    sits:'Slots beside the CPU socket, wired directly to the CPU\u2019s memory controller.',
+    src:[SRC.ddr5, SRC.amd9950x] },
+  ssd: { name:'SSD — solid state drive', sub:'NAND flash storage',
+    what:'NAND flash stores bits as trapped electrons in floating-gate cells, so it keeps data with no power. Cells are grouped into pages (read/write) and blocks (erase). Data reaches the host through an NVMe controller over PCIe.',
+    why:'No moving parts, so access is measured in microseconds rather than milliseconds. That is why the OS, apps and model files load from here.',
+    specs:[['Samsung 990 PRO 2TB','7,450 MB/s sequential read, 6,900 MB/s write'],['Interface','PCIe 4.0 x4, NVMe, M.2 2280'],['Cell layers','Modern NAND is stacked 100+ layers high (vendor-specific)'],['Endurance','Rated in TBW (terabytes written); varies by model']],
+    sits:'M.2 slots on the motherboard, wired to the CPU or chipset via PCIe lanes.',
+    src:[SRC.nvme] },
+  hdd: { name:'HDD — hard disk drive', sub:'spinning magnetic storage',
+    what:'Data is stored as magnetized regions on spinning platters. A read/write head flies nanometres above the surface; finding data means moving the arm and waiting for the platter to rotate into position.',
+    why:'Cheapest storage per terabyte by a wide margin, so it still holds archives, backups and bulk data. It is slow (milliseconds per access) and fragile, so it is never used as the system drive in a performance PC.',
+    specs:[['Seagate Exos X24','up to 24 TB, 3.5-in, helium-sealed, CMR'],['Interface','SATA 6 Gb/s or SAS'],['Rotation','7200 rpm class (enterprise models)'],['Access','Mechanical: seek + rotational latency, in milliseconds']],
+    sits:'Mounted in drive bays, cabled to the chipset\u2019s SATA ports.',
+    src:[SRC.hdd] },
+  gpu: { name:'GPU — graphics processing unit', sub:'the throughput machine',
+    what:'A GPU contains thousands of small cores grouped into streaming multiprocessors (SMs). It runs the same program on huge batches of data at once, with its own high-bandwidth memory (VRAM).',
+    why:'Graphics, simulation and neural networks are all "do the same math to millions of numbers". A CPU core does a few operations per clock on complex branching code; a GPU does tens of thousands per clock on straight-line math.',
+    specs:[['NVIDIA RTX 5090','32 GB GDDR7, 512-bit bus, 21,760 CUDA cores, 170 SMs'],['GB200 NVL72 (data center)','72 Blackwell GPUs, 13.4 TB HBM3E, 576 TB/s'],['CPU↔GPU link','PCIe 5.0 x16 ≈ 63 GB/s each way'],['Intra-rack GPU link','NVLink: 1.8 TB/s per GPU (GB200 NVL72)']],
+    sits:'Top PCIe x16 slot, directly wired to the CPU.',
+    src:[SRC.rtx5090, SRC.gb200, SRC.pcie5] },
+  psu: { name:'Power supply (PSU) & voltage regulation', sub:'clean power',
+    what:'The PSU converts wall AC into 12 V DC rails. Next to the CPU, a chain of switching regulators (VRMs) steps that down to about 1.0–1.3 V at hundreds of amps.',
+    why:'A CPU runs on very low voltage and very high current. Voltage ripple or a sag under a sudden load jump can flip bits or crash the machine — clean, stable power is a correctness requirement, not a nicety.',
+    specs:[['ATX 3.1','Requires handling 2× power excursions without shutdown'],['12V-2x6 connector','Up to 600 W to the GPU on one cable'],['CPU core voltage','~1.0–1.3 V under load (vendor-specific)'],['Efficiency','80 PLUS ratings: Titanium ≥ 94% at 50% load (230 V)']],
+    sits:'Bottom or top rear of the case. Cables run to the motherboard 24-pin, CPU 8-pin (EPS), and GPU 12V-2x6.',
+    src:[SRC.atx] },
+  cooling: { name:'Cooling', sub:'heat spreaders, fans, thermal flow',
+    what:'Nearly all the electricity a chip consumes becomes heat. Heat moves from the die into a metal spreader, through thermal paste into a heatsink or cold plate, and is finally dumped into the air or a liquid loop.',
+    why:'Silicon leaks more and switches slower as it heats, and degrades faster. A 170 W desktop CPU needs a substantial air or liquid cooler simply to sustain boost clocks.',
+    specs:[['Ryzen 9 9950X','170 W TDP; cooler not included'],['RTX 5090','575 W total graphics power; liquid or high-end air cooling'],['Data center','GB200 NVL72 racks are liquid-cooled (CDU per rack)']],
+    sits:'Directly on the CPU and GPU dies, inside the case\u2019s airflow path.',
+    src:[SRC.amd9950x, SRC.gb200] },
+  io: { name:'I/O — input & output', sub:'USB, Ethernet, keyboard, mouse',
+    what:'Everything outside the box talks to it through controllers: USB hubs and ports, Ethernet MAC/PHY, and wireless radios. Keyboard and mouse traffic is tiny but latency-sensitive.',
+    why:'Without I/O the fastest computer is useless — it could never receive a keystroke or show a pixel.',
+    specs:[['USB4 v2','up to 80 Gbps over USB Type-C'],['Ethernet','1/2.5/5/10 Gb/s consumer; 100/400/800 Gb/s in data centers'],['Keyboard/mouse','Interrupt-driven; ~125–8000 Hz polling'],['Display','DisplayPort/HDMI from GPU or motherboard video out']],
+    sits:'Rear I/O shield of the motherboard plus front-panel headers; network jack is on the rear shield.',
+    src:[SRC.usb] },
+  bus: { name:'The buses', sub:'address, data, control',
+    what:'A bus is a group of wires with an agreed protocol. The address bus says where, the data bus carries the payload, and control lines say read vs write, when a value is valid, and who may talk.',
+    why:'Buses are shared infrastructure. When several parts need the same bus at once, they queue — the root of the von Neumann bottleneck.',
+    specs:[['DDR5 dual-channel','89.6 GB/s theoretical (Ryzen 9 9950X @ 5600 MT/s)'],['PCIe 5.0 x16','~63 GB/s each way'],['PCIe 6.0 x16','up to 256 GB/s'],['NVLink (GB200)','1.8 TB/s per GPU, 130 TB/s aggregate']],
+    sits:'Copper traces in the motherboard, connecting socket, DIMM slots and PCIe slots.',
+    src:[SRC.amd9950x, SRC.pcie5, SRC.pcie6, SRC.gb200] },
+  dc_rack: { name:'Rack', sub:'the building block of a data center',
+    what:'A standard 19-inch rack holds servers stacked as "units" (1U = 1.75 in). A GB200 NVL72 rack is a single liquid-cooled cabinet: 18 compute trays + 9 NVLink switch trays + power shelves, acting as one computer.',
+    why:'Grouping GPUs into one rack with a fast internal network makes the rack behave like one huge accelerator — necessary for trillion-parameter models.',
+    specs:[['GB200 NVL72','72 GPUs + 36 Grace CPUs, 18 compute trays, 9 NVSwitch trays'],['Memory','13.4 TB HBM3E + 17 TB LPDDR5X'],['Fabric','NVLink 130 TB/s aggregate; 1.8 TB/s per GPU'],['Power','~120 kW per rack (NVIDIA / integrator figures)'],['Cooling','Liquid, via a coolant distribution unit (CDU)']],
+    sits:'Racks line up in rows inside a hall; each row is fed by power busways and a cooling loop.',
+    src:[SRC.gb200] },
+  dc_row: { name:'Row & hall', sub:'scale-out',
+    what:'Racks are arranged in rows with cold aisles and hot aisles so cold air (or coolant) goes where it is needed and exhaust heat is captured. A training cluster spans many racks linked by a scale-out network (InfiniBand / Ethernet at 400–800 Gb/s).',
+    why:'One rack cannot train a frontier model alone. Model shards and gradients must move between thousands of GPUs, so the network is as important as the silicon.',
+    specs:[['Scale-out link','800 Gb/s per GPU (ConnectX-8 in GB200)'],['NVLink domain','One rack (72 GPUs) acts as one GPU'],['Power density','~120 kW per AI rack vs ~5–10 kW for a typical server rack']],
+    sits:'Rows of racks inside a hall; the network fabric runs through spine/leaf switches at the row ends.',
+    src:[SRC.gb200] },
+  dc_power: { name:'Power & cooling', sub:'keeping it alive',
+    what:'Utility power enters at medium voltage, passes through substations and switchgear, is converted to DC busbars inside the rack. A facility chiller or dry cooler rejects heat outside; inside, a CDU loops warm coolant to cold plates on the chips.',
+    why:'At ~120 kW per rack, air cooling stops working: too much heat per cubic foot. Liquid carries far more heat per liter, so the chips can run at full power without throttling.',
+    specs:[['GB200 NVL72','~120 kW/rack, liquid-cooled'],['CDU options','Supermicro: 250 kW in-rack CDU; 180/240 kW liquid-to-air options'],['Power chain','Utility → transformer → switchgear → UPS → busway → shelf PSU → VRM']],
+    sits:'CDUs sit in-row or in-rack; chillers and electrical rooms are outside the white space.',
+    src:[SRC.gb200] },
+  dc_network: { name:'Network fabric', sub:'spine, leaf, and the front door',
+    what:'Two networks. The compute fabric (InfiniBand / Ethernet) moves gradients and activations between GPUs during training. The front-end network brings user requests in through load balancers and routers to inference servers.',
+    why:'During training, every GPU must exchange gradients with every other, each step. Slow network = idle GPUs = wasted money.',
+    specs:[['Scale-out','800 Gb/s per GPU (ConnectX-8)'],['Intra-rack','NVLink 1.8 TB/s per GPU'],['Pattern','Spine-leaf topology, rails for East-West traffic']],
+    sits:'Top-of-rack switches feed spine switches; load balancers sit at the data center edge.',
+    src:[SRC.gb200] },
+  dc_cdu: { name:'Coolant distribution unit (CDU)', sub:'liquid loop',
+    what:'A heat exchanger that separates the warm facility water loop from the clean secondary loop circulating through the rack cold plates.',
+    why:'Keeps facility water chemistry away from the chip-level plumbing while moving ~100+ kW of heat per rack out of the cabinet.',
+    specs:[['Supermicro (GB200 NVL72)','250 kW capacity in-rack CDU, redundant PSU + dual hot-swap pumps']],
+    sits:'In-rack (4U) or in-row, plumbed to the compute trays\u2019 cold plates.',
+    src:'<a href="https://www.supermicro.com/datasheet/datasheet_SuperCluster_GB200_NVL72.pdf" target="_blank" rel="noopener">Supermicro GB200 NVL72 datasheet</a>' },
+  gpu_node: { name:'GPU node (compute tray)', sub:'where the work happens',
+    what:'Each 1U compute tray holds 2 Grace CPUs + 4 Blackwell GPUs, local NVMe, and network cards. Eighteen of them make one NVL72 rack.',
+    why:'CPU handles data loading and orchestration; GPUs do the matrix math.',
+    specs:[['Per tray','2 × Grace 72-core, 4 × B200, 4 × 3.84 TB NVMe cache, 1.92 TB boot'],['Per GPU','186 GB HBM3E, up to 1,200 W (GB200 config)']],
+    sits:'Stacked in the rack above the power shelves; each tray connects to the copper NVLink backplane at the rear.',
+    src:'<a href="https://quantacloud.net/gpus/gb200" target="_blank" rel="noopener">QuantaCloud GB200 spec summary</a> (compiled from NVIDIA documentation)' },
+  transformer: { name:'Substation / transformer', sub:'grid interface',
+    what:'Steps utility transmission voltage down to the voltage the data center distribution uses.',
+    why:'A training cluster is a small town\u2019s worth of load; it needs its own substation.',
+    specs:[['Order of magnitude','Tens of MW for a large AI training cluster']],
+    sits:'Outside the hall, behind the fence.',
+    src:'General facility-engineering description; specific figures are site-specific.' },
+};
+
+/* Phase 3 data lives in a later file. */
+
+/* ===== 05_prims.html ===== */
+
+/* =====================================================================
+   PRIMITIVES — small helpers for building parts
+   ===================================================================== */
+const M = {
+  std: (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:o.r ?? .55, metalness:o.m ?? .2, ...o.x}),
+  metal: (c) => new THREE.MeshStandardMaterial({color:c, roughness:.35, metalness:.85}),
+  glow: (c, o={}) => new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:o.i ?? .9, roughness:.4, metalness:.1}),
+  glass: (c, o={}) => new THREE.MeshStandardMaterial({color:c, transparent:true, opacity:o.o ?? .35, roughness:.15, metalness:.1}),
+};
+function box(w, h, d, mat, x=0, y=0, z=0){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; }
+function cyl(rt, rb, h, mat, x=0, y=0, z=0, seg=24){ const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); return m; }
+function plane(w, h, mat, x=0, y=0, z=0){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); return m; }
+function addLabel(parent, text, x, y, z, opts){ const s = makeLabel(text, opts); s.position.set(x, y, z); parent.add(s); return s; }
+function group(x=0, y=0, z=0){ const g = new THREE.Group(); g.position.set(x, y, z); return g; }
+
+/* animated packet stream along a curve of points */
+function packetStream(parent, pts, {color=C.green, n=14, speed=1.2, size=.14, loop=true} = {}){
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  const geo = new THREE.SphereGeometry(size, 8, 8); const mat = M.glow(color, {i:1.4});
+  const inst = new THREE.InstancedMesh(geo, mat, n); inst.frustumCulled = false; parent.add(inst);
+  const off = Array.from({length:n}, (_, i) => i / n); const d = new THREE.Object3D();
+  const api = { on:true, speed, set color(c){ mat.color.set(c); mat.emissive.set(c); } };
+  updaters.push((dt) => { if (!api.on) { inst.visible = false; return; } inst.visible = true;
+    for (let i = 0; i < n; i++){ off[i] = (off[i] + dt * speed * 0.25) % 1; const p = curve.getPointAt(loop ? off[i] : Math.min(off[i], 1)); d.position.copy(p); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }
+    inst.instanceMatrix.needsUpdate = true; });
+  return api;
+}
+/* a straight glowing "wire" */
+function wire(parent, a, b, color=C.grey, r=.03){
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b); const L = A.distanceTo(B);
+  const m = cyl(r, r, L, M.std(color, {r:.5, m:.5}), 0, 0, 0, 8);
+  m.position.copy(A).lerp(B, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), B.clone().sub(A).normalize()); parent.add(m); return m;
+}
+/* pulsing emissive helper */
+function pulse(mesh, base=.2, peak=1.6, hz=1){ updaters.push((dt, t) => { const k = (Math.sin(t * hz * Math.PI * 2) + 1) / 2; mesh.material.emissiveIntensity = base + (peak - base) * k; }); }
+
+/* fan: spins */
+function fan(parent, r, x, y, z, {color=C.grey, rpm=18, axis='z'} = {}){
+  const g = group(x, y, z); const hub = cyl(r*.22, r*.22, r*.3, M.metal(C.silver), 0, 0, 0); if (axis==='z') hub.rotation.x = Math.PI/2; g.add(hub);
+  for (let i = 0; i < 7; i++){ const b = box(r*1.5, r*.42, r*.06, M.std(color, {r:.6}), 0, 0, 0); b.rotation.z = i / 7 * Math.PI * 2; b.rotation.x = .5; g.add(b); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r*.06, 8, 32), M.metal(C.dark)); if (axis==='z') ring.rotation.x = 0; g.add(ring);
+  updaters.push((dt) => { g.rotation.z += dt * rpm; }); parent.add(g); return g;
+}
+
+/* ===== 06_phase1.html ===== */
+
+/* =====================================================================
+   PHASE 1 — THE MACHINE. One motherboard scene; each part is clickable.
+   ===================================================================== */
+
+function buildChipGrid(parent, cols, rows, w, h, color, y, z0, zStep, xOff){
+  const parts = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
+    const m = box(w, h, zStep * .62, M.std(C.black, {r:.4}), xOff, y + r * (h + .04), z0 + c * zStep);
+    parent.add(m); parts.push(m);
+  }
+  return parts;
+}
+
+function buildMachine(){
+  clearWorld(); grid.visible = true;
+
+  /* ---- motherboard ---- */
+  const boardG = group(); world.add(boardG);
+  boardG.add(box(24, .3, 19, M.std(C.pcb, {r:.7, m:.1}), 0, 0, 0));
+  // bus traces
+  for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, -6.6 + i*.2], [10, .2, -6.6 + i*.2], C.gold, .022);
+  for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, 5.2 + i*.2], [10, .2, 5.2 + i*.2], C.gold, .022);
+  // chipset heatsink
+  const chip = group(5.5, 0, 4.2); boardG.add(chip);
+  chip.add(box(3, .5, 3, M.metal(C.dark), 0, .4, 0));
+  chip.add(box(2.4, .2, 2.4, M.std(C.grey), 0, .75, 0));
+  addLabel(chip, 'Chipset', 0, 1.4, 0);
+  register(boardG, DS.motherboard); addLabel(boardG, 'Motherboard', -7.5, .6, 9.4);
+
+  /* ---- CPU (socket + IHS + die under lid) ---- */
+  const cpuG = group(-4.5, 0, -3); world.add(cpuG);
+  cpuG.add(box(3.7, .1, 3.7, M.metal(C.gold), 0, .2, 0));
+  cpuG.add(box(3.3, .16, 3.3, M.std(C.plastic, {r:.5}), 0, .33, 0));
+  const die = box(1.7, .08, 1.7, M.std(C.die, {r:.3, m:.6}), 0, .44, 0); cpuG.add(die);
+  const ihs = box(2.7, .16, 2.7, M.metal(C.silver), 0, .56, 0); cpuG.add(ihs);
+  register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', 0, 1.0, 2.3);
+  // cooler
+  const cooler = group(-4.5, 0, -3); world.add(cooler);
+  cooler.add(cyl(1.45, 1.45, .22, M.metal(C.copper), 0, .82, 0));
+  for (let i = 0; i < 13; i++) cooler.add(box(2.5, 1.05, .07, M.metal(C.silver), 0, 1.5, -1.25 + i*.21));
+  cooler.add(cyl(.42, .42, .18, M.std(C.dark), 0, 2.15, 0));
+  fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9});
+  register(cooler, DS.cooling); addLabel(cooler, 'Cooling', 0, 3.3, 0);
+  // heat particles from cooler
+  const heat = heatParticles(cooler, [[0, 2.3, 0], [0, 4.2, .4], [.4, 5.5, .6]], 40);
+  // CPU <-> RAM and CPU <-> GPU packets
+  const busRam = packetStream(world, [[-2.7, .6, -3], [0, .6, -3], [1.45, .6, -3]], {color:C.blue, n:8, speed:1.6, size:.11});
+  const busGpu = packetStream(world, [[-4.5, .6, -1.1], [-4.5, .6, 1.6], [1.5, .6, 1.6], [1.5, .6, 3.2]], {color:C.violet, n:14, speed:2.2, size:.11});
+
+  /* ---- RAM: 4 DIMMs with chip grids that pulse (refresh) ---- */
+  const ramG = group(1.6, 0, -3); world.add(ramG);
+  const dimmChips = [];
+  for (let i = 0; i < 4; i++){
+    const d = group(0, 0, -1.7 + i*.95); ramG.add(d);
+    d.add(box(.14, 2.3, 4.6, M.std(C.ram, {r:.5}), 0, 1.4, 0));
+    dimmChips.push(...buildChipGrid(d, 4, 7, .1, .24, C.black, .42, -1.7, .95, .1));
+  }
+  updaters.push((dt, t) => {
+    const k = (Math.sin(t * 1.3 * Math.PI * 2) + 1) / 2;
+    for (const m of dimmChips){ m.material.emissive.setHex(C.green); m.material.emissiveIntensity = k * .9; }
+  });
+  register(ramG, DS.ram); addLabel(ramG, 'RAM (DDR5)', 0, 3.2, 1.9);
+
+  /* ---- GPU ---- */
+  const gpuG = group(1.5, 0, 3.6); world.add(gpuG);
+  gpuG.add(box(13, .9, 3.4, M.std(C.black, {r:.5}), 0, .75, 0));            // shroud
+  const gpuDie = box(2.2, .06, 2.2, M.std(C.die, {r:.3, m:.6}), -1.2, 1.22, 0); gpuG.add(gpuDie);
+  for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, 1.0));  // VRAM
+  for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, -1.0));
+  fan(gpuG, 1.15, -3.4, 1.25, 0, {rpm: 14});
+  fan(gpuG, 1.15, 0, 1.25, 0, {rpm: 14});
+  fan(gpuG, 1.15, 3.4, 1.25, 0, {rpm: 14});
+  addLabel(gpuG, 'GPU', -4.2, 2.7, 1.6);
+  addLabel(gpuG, 'VRAM', 5.2, 2.2, 0);
+  register(gpuG, DS.gpu);
+  // PCIe fingers
+  for (let i = 0; i < 16; i++) gpuG.add(box(.12, .18, .5, M.metal(C.gold), -4.8 + i*.64, .32, 1.75));
+  // GPU internal compute packets
+  const gpuFlow = packetStream(gpuG, [[-5.2, 1.3, 0], [-1.2, 1.3, 0], [3.3, 1.3, 0], [5.3, 1.3, 0]], {color:C.teal, n:16, speed:2.6, size:.1});
+
+  /* ---- Storage: NVMe (left-front), HDD (right-front) ---- */
+  const nvmeG = group(-8.6, 0, 3.2); world.add(nvmeG);
+  nvmeG.add(box(1.6, .08, 6.4, M.std(C.pcbDark), 0, .2, 0));
+  nvmeG.add(box(1.1, .14, 1.1, M.std(C.black), 0, .32, -1.9));
+  for (let i = 0; i < 4; i++) nvmeG.add(box(1.1, .12, 1.1, M.std(C.black), 0, .3, -.55 + i*1.25));
+  addLabel(nvmeG, 'SSD (NVMe)', 0, 1.0, 2.6);
+  register(nvmeG, DS.ssd);
+
+  const hddG = group(8.2, 0, 4.5); world.add(hddG);
+  hddG.add(box(5, .8, 7.2, M.metal(C.grey), 0, .5, 0));
+  const platters = group(0, .75, 0); hddG.add(platters);
+  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, M.metal(C.silver), 0, i*.3, 0, 48));
+  const arm = group(2.1, 1.0, 0); hddG.add(arm);
+  arm.add(box(2.2, .06, .35, M.metal(C.copper), -1.1, 0, 0));
+  arm.add(box(.5, .08, .18, M.std(C.black), -2.2, 0, 0));
+  updaters.push((dt, t) => { platters.rotation.y += dt * 5; arm.rotation.y = Math.sin(t * .7) * .55; });
+  addLabel(hddG, 'HDD', 0, 1.9, 3.9);
+  register(hddG, DS.hdd);
+
+  /* ---- PSU ---- */
+  const psuG = group(8.2, 0, -5.6); world.add(psuG);
+  psuG.add(box(7, 1.8, 4, M.metal(C.dark), 0, .9, 0));
+  fan(psuG, 1.1, 0, 1.85, 0, {rpm: 11});
+  addLabel(psuG, 'Power supply', 0, 2.8, 0);
+  register(psuG, DS.psu);
+  // VRM block next to CPU
+  const vrm = group(-7.4, 0, -3); world.add(vrm);
+  for (let i = 0; i < 6; i++) vrm.add(box(.5, .55, .5, M.std(C.black), 0, .5, -1.5 + i*.6));
+  for (let i = 0; i < 6; i++) vrm.add(box(.5, .55, .5, M.std(C.black), .8, .5, -1.5 + i*.6));
+  vrm.add(box(1.6, .12, 4, M.metal(C.silver), .4, .85, 0));
+  addLabel(vrm, 'Voltage regulators', .4, 1.5, 0);
+  // 12V from PSU to VRM (animated)
+  packetStream(world, [[8.2, .4, -3.5], [8.2, .4, -1.0], [-7.4, .4, -1.0], [-7.4, .4, -3]], {color:C.warn, n:12, speed:1.4, size:.1});
+  packetStream(world, [[8.2, .4, -3.6], [8.2, .35, 3.6], [8.2, .35, 3.6]], {color:C.warn, n:6, speed:1.2, size:.1});
+
+  /* ---- I/O rear panel ---- */
+  const ioG = group(-8.5, 0, -8.5); world.add(ioG);
+  ioG.add(box(7, 1.4, .5, M.metal(C.silver), 0, .7, 0));
+  for (let i = 0; i < 6; i++) ioG.add(box(.7, .35, .1, M.std(C.blue, {r:.3}), -2.6 + i*1.05, .9, .3));
+  ioG.add(box(1.1, .9, .1, M.std(C.dark), 2.6, .7, .3)); // ethernet
+  addLabel(ioG, 'I/O panel · USB · Ethernet', 0, 1.8, 0);
+  register(ioG, DS.io);
+  const ioFlow = packetStream(world, [[-8.5, .7, -8.2], [-8.5, .5, -5.5], [-6.3, .5, -3]], {color:C.blue, n:6, speed:.9, size:.09});
+
+  /* ---- buses: labelled, pickable bus bar ---- */
+  const busG = group(0, 0, -6.9); world.add(busG);
+  busG.add(box(20, .12, .5, M.std(C.gold, {r:.3, m:.8}), 0, .26, 0));
+  addLabel(busG, 'Buses: address · data · control', 0, .95, 0);
+  register(busG, DS.bus);
+  const busFlow = packetStream(busG, [[-9.5, .4, 0], [9.5, .4, 0]], {color:C.gold, n:20, speed:1.8, size:.1});
+
+  /* ---- keyboard/mouse hint blocks ---- */
+  const kb = group(-7, 0, 8.2); world.add(kb);
+  kb.add(box(4.4, .22, 1.6, M.std(C.dark), 0, .11, 0));
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) kb.add(box(.3, .08, .3, M.std(C.grey), -1.9 + c*.34, .28, -.5 + r*.45));
+  const mouse = group(-3.8, 0, 8.2); world.add(mouse);
+  mouse.add(box(.8, .35, 1.3, M.std(C.dark), 0, .18, 0));
+  register(kb, DS.io); register(mouse, DS.io);
+
+  /* ---- overview camera ---- */
+  const pts = [new THREE.Vector3(-11, 0, -9), new THREE.Vector3(11, 0, 9)];
+  framePoints(pts, 1.55, .01);
+  current.focus = { boardG, cpuG, cooler, ramG, gpuG, nvmeG, hddG, psuG, ioG, busG, chip, vrm };
+}
+
+/* ===== 07_shell.html ===== */
+
+/* =====================================================================
+   APP SHELL — scenes, tabs, side panel, guided tour, README
+   ===================================================================== */
+const $id = s => document.getElementById(s);
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function sim(){ return '<span class="sim">simulated</span>'; }
+
+function dsPanel(d, intro){
+  const specs = d.specs.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  const src = (d.src || []).map(s => `<li>${s}</li>`).join('');
+  return `<h1>${d.name}</h1><p class="lead">${d.sub}</p>${intro ? `<p>${intro}</p>` : ''}
+    <h2>What it is</h2><p>${d.what}</p><h2>Why it exists</h2><p>${d.why}</p>
+    <h2>Typical specs</h2><div class="kv">${specs}</div>
+    <h2>Where it sits</h2><p>${d.sits}</p>${src ? `<div class="src"><b>Sources</b><ul>${src}</ul></div>` : ''}`;
+}
+function setPanel(html){ $id('panel').innerHTML = html; }
+
+function select(obj){
+  selected = obj; outline(obj);
+  const d = obj.userData.info; if (!d) return;
+  setPanel(dsPanel(d));
+  if (obj.userData.onSelect) obj.userData.onSelect(obj);
+  if (window.innerWidth > 900) frameObject(obj, 2.4, 1.1);
+}
+
+const tour = { active:false, playing:false, i:0, stops:[], timer:null };
+tour.start = (stops) => { tour.stops = stops; tour.i = -1; tour.active = true; tour.playing = true; $id('tourbox').classList.remove('hide'); tour.next(); };
+tour.show = () => {
+  const s = tour.stops[tour.i]; if (!s) return;
+  $id('tourbox').querySelector('.tt').textContent = s.t; $id('tourbox').querySelector('.tx').innerHTML = s.x;
+  $id('tourbox').querySelector('.n').textContent = `${tour.i + 1} / ${tour.stops.length}`;
+  if (s.run) s.run();
+  if (s.obj) frameObject(s.obj, 2.6, 1.6); else if (s.cam) flyTo(new THREE.Vector3(...s.cam[0]), new THREE.Vector3(...s.cam[1]), 1.8);
+  clearTimeout(tour.timer); if (tour.playing) tour.timer = setTimeout(() => { if (tour.i < tour.stops.length - 1) tour.next(); else tour.pause('Tour complete'); }, s.dwell || 6500);
+};
+tour.next = () => { if (tour.i < tour.stops.length - 1){ tour.i++; tour.show(); } };
+tour.prev = () => { if (tour.i > 0){ tour.i--; tour.show(); } };
+tour.pause = (msg) => { tour.playing = false; clearTimeout(tour.timer); $id('tourbox').querySelector('.n').textContent = msg || 'Paused — free roam'; };
+tour.end = () => { tour.active = false; tour.playing = false; clearTimeout(tour.timer); $id('tourbox').classList.add('hide'); };
+$id('tour-prev').onclick = () => { tour.playing = false; tour.prev(); };
+$id('tour-next').onclick = () => { tour.playing = false; tour.next(); };
+$id('tour-next').dblclick = () => { tour.playing = true; tour.show(); };
+
+function showScene(id){
+  const s = scenes.find(x => x.id === id); if (!s) return;
+  current = s; tour.end();
+  ['state-panel','clockbox','bottleneck','dc-tabs','controls'].forEach(i => $id(i).classList.add('hide'));
+  $id('phase-label').querySelector('.t').textContent = s.phase; $id('phase-label').querySelector('.d').textContent = s.phaseDesc;
+  $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  s.build();
+  setPanel(s.panel());
+}
+function buildTabs(){
+  $id('tabs').innerHTML = scenes.map(s => `<button data-id="${s.id}">${esc(s.label)}</button>`).join('');
+  $id('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showScene(b.dataset.id); });
+}
+$id('mpanel').onclick = () => $id('panel').classList.toggle('closed');
+
+function readme(){
+  setPanel(`<h1>README & guided tour</h1>
+  <p class="lead">An interactive 3D explanation of a computer, from the motherboard to the data center that answers an LLM prompt.</p>
+  <h2>How to use it</h2><ul>
+  <li><b>Move:</b> drag to orbit, scroll or pinch to zoom, right-drag (two-finger drag) to pan.</li>
+  <li><b>Inspect:</b> hover any part for its name; click it for a data sheet with real, sourced specs.</li>
+  <li><b>Scenes:</b> the tabs above switch between the machine, the von Neumann cycle, and the data center.</li>
+  <li><b>Guided tour:</b> the camera flies stop by stop with narration. It pauses the moment you drag the view, so you can free-roam and then press Next to carry on.</li></ul>
+  <h2>What is real and what is simulated</h2>
+  <p>Every hardware number is a published specification with a named source listed at the bottom of its panel. Anything the app computes itself — clock timing, memory traffic, the bottleneck meter, inference and training flows — is tagged ${sim()}.</p>
+  <h2>Guided tour</h2>
+  <button class="big-btn" id="rm-tour">Start the guided tour</button>
+  <h2>Accuracy notes</h2><ul>
+  <li>The CPU model in the von Neumann scene is a simplified teaching machine, not any real processor. The concepts (program counter, instruction register, decode, ALU, write-back) follow real designs.</li>
+  <li>Physical proportions are exaggerated for legibility, not to scale.</li>
+  <li>Data center power and cooling figures are vendor-published values for NVIDIA GB200 NVL72; your facility will differ.</li></ul>
+  <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · No build step · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
+  $id('rm-tour').onclick = () => startTour();
+}
+function startTour(){ showScene('machine'); setTimeout(() => current.tour && current.tour(), 400); }
+
+function kvCss(){ return ''; }
+
+/* ===== 08_phase2.html ===== */
+
+/* =====================================================================
+   PHASE 2 — THE VON NEUMANN CYCLE
+   A tiny teaching machine: 16 words of memory, 8 registers, 4 flags.
+   Program: ADDI R1, 5 ; ADDI R2, 7 ; ADD R3, R1, R2 ; STORE [20], R3
+   Stored-program: code and data share one memory. Harvard mode splits it.
+   ===================================================================== */
+const VM = {
+  mem: new Array(32).fill(0), reg: { R0:0, R1:0, R2:0, R3:0, R4:0 }, pc: 0, ir: 0, mar: 0, mdr: 0, flags: {Z:0, N:0},
+  prog: [
+    { op:'ADDI', rd:'R1', a:5,  txt:'R1 ← 5' },
+    { op:'ADDI', rd:'R2', a:7,  txt:'R2 ← 7' },
+    { op:'ADD',  rd:'R3', rs:'R1', rt:'R2', txt:'R3 ← R1 + R2' },
+    { op:'STORE', addr:20, rs:'R3', txt:'mem[20] ← R3' },
+    { op:'HALT', txt:'HALT' },
+  ],
+};
+const OPCODE = { ADDI:'0010', ADD:'0001', STORE:'0011', HALT:'1111' };
+function bin(n, w){ return n.toString(2).padStart(w, '0'); }
+function encodeInstr(i){
+  const p = VM.prog[i];
+  if (p.op === 'ADDI') return OPCODE.ADDI + bin(+p.rd.slice(1), 3) + '0' + bin(p.a, 8);
+  if (p.op === 'ADD')   return OPCODE.ADD  + bin(+p.rd.slice(1), 3) + bin(+p.rs.slice(1), 3) + bin(+p.rt.slice(1), 3) + '0';
+  if (p.op === 'STORE') return OPCODE.STORE + bin(p.addr, 5) + bin(+p.rs.slice(1), 3) + '0';
+  return OPCODE.HALT + '0'.repeat(12);
+}
+function vmReset(){
+  VM.mem.fill(0); VM.prog.forEach((_, i) => VM.mem[i] = parseInt(encodeInstr(i), 2));
+  Object.keys(VM.reg).forEach(k => VM.reg[k] = 0); VM.pc = 0; VM.ir = 0; VM.mar = 0; VM.mdr = 0; VM.flags = {Z:0, N:0};
+}
+vmReset();
+const RN = ['R0','R1','R2','R3','R4'];
+function buildCycle(){
+  clearWorld(); grid.visible = false;
+  const S = 3.2;                                     // scale: 1 memory word = S world units
+  // memory column on the left, 32 words
+  const memG = group(-8, 0, 0); world.add(memG);
+  const cells = [];
+  for (let a = 0; a < 32; a++){
+    const c = group(0, (15 - a) * .55, 0); memG.add(c);
+    const m = box(2.6, .48, 1.6, M.std(0x1b2b40, {r:.5}), 0, 0, 0); c.add(m); cells.push(m);
+    addLabel(c, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'});
+  }
+  addLabel(memG, 'MEMORY  (code and data in one place)', 0, 9.6, 0, {size:12});
+  register(memG, { name:'Memory', sub:'stored program', what:'All 32 words hold instructions and data alike. Words 0–4 are the program; word 20 holds the result. Because they share one bus, the CPU can never read an instruction and a data word in the same trip — the von Neumann bottleneck.', why:'One memory for code and data is what makes a computer general-purpose: a program is just data, so it can be loaded, saved and even modified like any other data.', specs:[['Words','32'],['Word width','16 bits (teaching machine)'],['Program','5 instructions at 0–4'],['Data','result stored at address 20']], sits:'Left side. The memory address register selects which word the bus reads.', src:[SRC.sdm] });
+  // CPU block on the right
+  const cpu = group(7, 0, 0); world.add(cpu);
+  cpu.add(box(9, 9, .6, M.std(0x18233a, {r:.7}), 0, 4.5, -.5));
+  const mkReg = (name, x, y, w=2.4, h=1) => { const g = group(x, y, .1); g.add(box(w, h, .5, M.std(0x1d2a3a), 0, 0, 0)); const t = addLabel(g, `${name}`, 0, .62, .4, {size:10, bg:'rgba(0,0,0,0)'}); const v = addLabel(g, '0', 0, -.1, .4, {size:13, color:'#5ee1a0'}); g.userData.val = v; return g; };
+  const rPC = mkReg('PC', -2.8, 7.6), rIR = mkReg('IR', 2.8, 7.6), rMAR = mkReg('MAR', -2.8, 5.6), rMDR = mkReg('IR', 2.8, 5.6);
+  rMDR.children[0].material = M.std(0x1d2a3a); rMDR.children[1].visible = false; addLabel(rMDR, 'MDR', 0, .62, .4, {size:10, bg:'rgba(0,0,0,0)'});
+  const rRegs = RN.map((n, i) => mkReg(n, -2.9 + i * 1.45, 3.2, 1.3, 1));
+  const cu = group(0, 1.1, .1); cpu.add(cu); cu.add(box(3.4, 1.1, .5, M.std(0x2a1f44))); addLabel(cu, 'Control unit', 0, 0, .4, {size:11, bg:'rgba(0,0,0,0)'});
+  const alu = group(3, 1.1, .1); cpu.add(alu);
+  alu.add(box(2.6, 1.5, .5, M.std(0x3a2a14))); addLabel(alu, 'ALU', 0, 0, .4, {size:13, bg:'rgba(0,0,0,0)'});
+  const aluGl = box(2.6, 1.5, .52, M.glow(C.warn, {i:0}), 0, 0, 0); alu.add(aluGl); aluGl.material.transparent = true; aluGl.material.opacity = 0;
+  register(cpu, { name:'CPU', sub:'control unit + ALU + registers', what:'The CPU is a tight loop: fetch the instruction the PC points at, decode it, execute it, write the result back, increment the PC, repeat. All of its inputs and outputs cross the same memory bus.', why:'Keeping tiny, extremely fast storage (registers) next to the ALU means most work never has to leave the chip.', specs:[['Registers','PC, IR, MAR, MDR + 5 general registers'],['ALU ops','ADD, ADDI (teaching set)'],['Clock','One step per cycle below']], sits:'Right side. The buses connect it to memory on the left.', src:[SRC.sdm] });
+  addLabel(cpu, 'CPU', 0, 9.4, .3, {size:13});
+  // buses: address (left/top), data (right/bottom), control (middle)
+  const BUSM = M.std(0x5a7088, {r:.4, m:.5});
+  const busA = group(); world.add(busA); busA.add(box(11, .3, .5, BUSM, -1, 6.6, 0));
+  const busC = group(); world.add(busC); busC.add(box(11, .3, .5, BUSM, -1, 4.5, 0));
+  const busD = group(); world.add(busD); busD.add(box(11, .3, .5, BUSM, -1, 2.4, 0));
+  // labels float in front of the bars (z=.6), larger with a solid backing, staggered along x so they never stack
+  const lab = (g, t, x) => addLabel(g, t, x, 0, .6, {size:12, bg:'rgba(7,9,13,.92)'});
+  lab(busA, 'ADDRESS BUS', 7.5); lab(busC, 'CONTROL LINES', 3.2); lab(busD, 'DATA BUS', -1.5);
+  register(busA, DS.bus); register(busD, DS.bus); register(busC, DS.bus);
+  const pA = packetStream(busA, [[-6.4, 6.6, 0], [5, 6.6, 0]], {color:C.gold, n:10, speed:0, size:.1}); pA.on = false;
+  const pD = packetStream(busD, [[5, 2.4, 0], [-6.4, 2.4, 0]], {color:C.green, n:10, speed:0, size:.1}); pD.on = false;
+  const pC = packetStream(busC, [[5, 4.5, 0], [-6.4, 4.5, 0]], {color:C.violet, n:8, speed:0, size:.09}); pC.on = false;
+  const lit = (b, c, k) => { b.children[0].material.emissive.setHex(c); b.children[0].material.emissiveIntensity = k; };
+  const core = { cells, rPC, rIR, rMAR, rMDR, rRegs, aluGl, pA, pD, pC, lit, busA, busD, busC, memG, cpu };
+  const labelOf = g => g.children.find(x => x.isSprite && x.userData.val !== undefined) || g.children[1];
+  // ... continued in 09_phase2b
+
+/* ===== 09_phase2b.html ===== */
+
+  /* ---- step engine: each instruction is a fixed sequence of micro-steps ---- */
+  const dec = n => String(n);
+  function drawLabel(l, txt, {font = '600 26px ui-sans-serif,system-ui,sans-serif', color = '#5ee1a0'} = {}){
+    if (!l || l.userData.txt === txt) return;           // only redraw when the text changes
+    l.userData.txt = txt;
+    const cv = l.material.map.image, ctx = cv.getContext('2d'); cv.width = cv.width; ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, 8, cv.height / 2); l.material.map.needsUpdate = true;
+  }
+  function setVal(g, txt, color='#5ee1a0'){ drawLabel(g.userData.val, txt, {color}); }
+  function refresh(hot){
+    setVal(rPC, dec(VM.pc)); setVal(rIR, bin(VM.ir, 16).slice(0, 8)); setVal(rMAR, dec(VM.mar)); setVal(rMDR, bin(VM.mdr, 8));
+    rRegs.forEach((g, i) => setVal(g, dec(VM.reg[RN[i]])));
+    cells.forEach((m, a) => {
+      const l = m.parent.children[1];
+      const col = a === VM.mar ? '#5ee1a0' : (a < 5 ? '#c6cfda' : '#7f8b99');
+      drawLabel(l, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, {font:'600 18px ui-monospace,monospace', color: col});
+      const hotNow = a === hot;
+      if (m.userData.hot !== hotNow){ m.userData.hot = hotNow; m.material.emissive.setHex(hotNow ? C.green : 0); m.material.emissiveIntensity = hotNow ? .8 : 0; }
+    });
+    if (harvard && dcell) drawLabel(dcell.parent.children[1], `20  ${bin(VM.mem[20], 16)}`, {font:'600 18px ui-monospace,monospace'});
+  }
+  function panel(){
+    $id('reg-grid').innerHTML = ['PC','IR','MAR','MDR', ...RN].map(k => `<div class="${lastTouched.has(k) ? 'hot' : ''}"><span>${k}</span><span>${k === 'PC' ? dec(VM.pc) : k === 'IR' ? '0x' + VM.ir.toString(16).toUpperCase().padStart(4,'0') : k === 'MAR' ? dec(VM.mar) : k === 'MDR' ? '0x' + VM.mdr.toString(16).toUpperCase().padStart(4,'0') : dec(VM.reg[k])}</span></div>`).join('');
+    const row = (a, tag) => `<div class="row ${a === VM.pc ? 'pc' : ''}"><span class="a">${a}</span><span>${bin(VM.mem[a], 16)}${a < 5 ? '  ' + VM.prog[a].txt : a === 20 && VM.mem[a] ? '  = ' + VM.mem[a] : ''}</span></div>`;
+    if (!harvard) $id('mem').innerHTML = VM.mem.map((_, a) => row(a)).join('');
+    else $id('mem').innerHTML = '<div class="row"><span class="a">I</span><span>Instruction memory</span></div>' + [0,1,2,3,4].map(a => row(a)).join('') + '<div class="row"><span class="a">D</span><span>Data memory</span></div>' + row(20);
+  }
+  const lastTouched = new Set();
+  let steps = [], stepIdx = 0, playing = false, speed = 1, cyc = 0, acc = 0, harvard = false, starvedRate = 1;
+  const E = (b, k, hex) => core.lit(b, hex, k);
+  function genSteps(){
+    steps = [];
+    if (VM.pc >= 5) return;
+    const p = VM.prog[VM.pc];
+    const mark = (...ks) => { lastTouched.clear(); ks.forEach(k => lastTouched.add(k)); };
+    const off = () => { core.pA.on = core.pC.on = core.pD.on = false; E(busA, 0); E(busC, 0); E(busD, 0); };
+    steps.push({ desc:'Fetch: PC → MAR (address bus)', run(){ VM.mar = VM.pc; mark('PC','MAR'); core.pA.on = true; core.pA.speed = 3; E(busA, 1.6, C.gold); } });
+    steps.push({ desc:'Fetch: control line "read" asserted', run(){ core.pC.on = true; core.pC.speed = 3; E(busC, 1.6, C.violet); } });
+    steps.push({ desc:'Fetch: memory → MDR → IR (data bus)', run(){ VM.mdr = VM.mem[VM.mar]; VM.ir = VM.mdr; mark('MDR','IR'); core.pD.on = true; core.pD.speed = 3; E(busD, 1.6, C.green); } });
+    steps.push({ desc:'Decode: control unit reads the opcode', run(){ mark('IR'); off(); } });
+    if (p.op === 'ADDI'){
+      steps.push({ desc:'Execute: ALU adds the immediate', run(){ aluGl.material.opacity = .95; } });
+      steps.push({ desc:`Write-back: result → ${p.rd}`, run(){ VM.reg[p.rd] = p.a; mark(p.rd); aluGl.material.opacity = 0; } });
+    } else if (p.op === 'ADD'){
+      steps.push({ desc:`Execute: read ${p.rs} and ${p.rt}`, run(){ mark(p.rs, p.rt); } });
+      steps.push({ desc:'Execute: ALU adds them', run(){ aluGl.material.opacity = .95; } });
+      steps.push({ desc:`Write-back: result → ${p.rd}`, run(){ VM.reg[p.rd] = VM.reg[p.rs] + VM.reg[p.rt]; mark(p.rd); aluGl.material.opacity = 0; } });
+    } else if (p.op === 'STORE'){
+      steps.push({ desc:`Execute: address ${p.addr} → MAR`, run(){ VM.mar = p.addr; mark('MAR'); core.pA.on = true; core.pA.speed = 3; E(busA, 1.6, C.gold); } });
+      steps.push({ desc:`Execute: ${p.rs} → MDR`, run(){ VM.mdr = VM.reg[p.rs]; mark('MDR'); } });
+      steps.push({ desc:`Write: MDR → memory[${p.addr}] (data bus)`, run(){ VM.mem[p.addr] = VM.mdr; core.pD.on = true; core.pD.speed = 3; E(busD, 1.6, C.green); } });
+    } else {
+      steps.push({ desc:'HALT: control unit stops fetching', run(){ off(); } });
+    }
+    steps.push({ desc:'PC ← PC + 1  (advance to next instruction)', run(){ VM.pc += 1; mark('PC'); off(); } });
+  }
+  let lastDesc = '', cycT0 = 0, cycAtT0 = 0;
+  window.__cgdc.cycleRate = () => { const n = performance.now(); const r = (cyc - cycAtT0) / ((n - cycT0) / 1000 || 1); cycT0 = n; cycAtT0 = cyc; return r; };
+  function advance(){ const s = steps[stepIdx]; if (!s) return false; s.run(); lastDesc = s.desc; cyc++; stepIdx++;
+    if (stepIdx >= steps.length){ if (VM.pc < 5){ genSteps(); stepIdx = 0; } else { playing = false; } } return true; }
+  function doStep(dir){
+    if (dir < 0){ if (cyc === 0) return; replayTo(cyc - 1); playing = false; return; }
+    if (VM.pc >= 5 && stepIdx >= steps.length){ playing = false; syncBtns(); return; }
+    if (!advance()){ playing = false; syncBtns(); return; }
+    refresh(VM.mar); panel(); $id('hint').textContent = `Cycle ${cyc} — ${lastDesc}`;
+    syncBtns();
+  }
+  function replayTo(target){
+    vmReset(); cyc = 0; stepIdx = 0; acc = 0; lastTouched.clear(); genSteps();
+    while (cyc < target) advance();
+    offAll(); refresh(VM.mar); panel();
+    $id('hint').textContent = target === 0 ? 'Press Play or Step' : `Cycle ${cyc}`;
+  }
+  function offAll(){ core.pA.on = core.pC.on = core.pD.on = false; E(busA, 0); E(busC, 0); E(busD, 0); aluGl.material.opacity = 0; }
+  function syncBtns(){ const b = $id('c-play'); if (b) b.textContent = playing ? '❚❚ Pause' : '▶ Play'; }
+  updaters.push((dt) => { if (playing){ acc += wallDt() * speed * 2.5 * starvedRate; while (acc > 1 && playing){ acc -= 1; doStep(1); } } });
+
+  function drawCtl(){
+    $id('controls').classList.remove('hide');
+    $id('controls').innerHTML = `<button class="btn primary" id="c-play">▶ Play</button>
+      <button class="btn" id="c-step">Step</button><button class="btn" id="c-back">‹ Back</button><button class="btn" id="c-reset">Reset</button>
+      <div class="speed">Speed <input type="range" id="c-speed" min="0.25" max="4" step="0.25" value="1"><span id="c-spd">1×</span></div>
+      <div class="seg"><button id="c-vn" class="on">Von Neumann</button><button id="c-hv">Harvard</button></div>`;
+    $id('c-play').onclick = () => { if (!playing && VM.pc >= 5 && stepIdx >= steps.length) replayTo(0); playing = !playing; syncBtns(); };
+    $id('c-step').onclick = () => { playing = false; doStep(1); };
+    $id('c-back').onclick = () => { playing = false; doStep(-1); };
+    $id('c-reset').onclick = () => { playing = false; replayTo(0); };
+    $id('c-speed').oninput = e => { speed = +e.target.value; $id('c-spd').textContent = speed + '×'; };
+    $id('c-hv').onclick = () => setArch(true); $id('c-vn').onclick = () => setArch(false);
+  }
+  /* Harvard toggle: data memory becomes a physically separate block with its own bus */
+  let dcell = null, dataBlk = null, busD2 = null, pD2 = null;
+  function setArch(hv){
+    harvard = hv; $id('c-hv').classList.toggle('on', hv); $id('c-vn').classList.toggle('on', !hv);
+    if (hv && !dataBlk){
+      dataBlk = group(0, 0, -5); memG.add(dataBlk);
+      const c = group(0, (15 - 20) * .55, 0); dataBlk.add(c);
+      dcell = box(2.6, .48, 1.6, M.std(0x14202e, {r:.5})); c.add(dcell);
+      const l = addLabel(c, '', 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'}); c.add(l);
+      addLabel(dataBlk, 'DATA MEMORY  (separate chip)', 0, -2.6, 0, {size:12});
+      busD2 = group(); world.add(busD2); busD2.add(box(11, .22, .5, M.std(0x3b4a5c), -1, 1.3, -2.5));
+      addLabel(busD2, 'DATA BUS (separate)', -1, .55, 0, {size:10, bg:'rgba(0,0,0,0)'});
+      pD2 = packetStream(busD2, [[5, 1.3, -2.5], [-6.4, 1.3, -2.5]], {color:C.green, n:10, speed:0, size:.1}); pD2.on = false;
+    }
+    if (dataBlk){ dataBlk.visible = hv; busD2.visible = hv; }
+    const st = playing; playing = false; replayTo(cyc); playing = st; syncBtns();
+    $id('hint').textContent = hv ? 'Harvard mode: instructions and data have separate memories and buses, so fetch and data access can overlap.' : 'Von Neumann mode: one memory and one bus for both instructions and data.';
+  }
+
+/* ===== 09b_phase2_tail.html ===== */
+
+  genSteps(); offAll(); refresh(-1); panel(); drawCtl();
+  $id('state-panel').classList.remove('hide'); $id('clockbox').classList.remove('hide'); $id('bottleneck').classList.remove('hide');
+  Object.assign(current, { memG, cpu, busA, busD, busC, cu, alu, replayTo, stepN(n){ playing = false; for (let i = 0; i < n; i++) doStep(1); }, play(){ playing = true; speed = 1; syncBtns(); } });
+  // slightly elevated frontal view: this scene is a flat diagram, so keep the buses parallel and readable
+  flyTo(new THREE.Vector3(7, 13, 40), new THREE.Vector3(7, 5, 0), .01);   // pulled back + shifted right: the left third of the stage holds the register/memory panel
+
+  /* ---- von Neumann bottleneck meter (simulated) ---- */
+  let demand = 0, supply = 0, starve = false;
+  const bnSub = $id('bn-sub'); if (bnSub) bnSub.innerHTML = 'Memory traffic, simulated ' + sim();
+  if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<button class="btn ghost-btn" id="bn-starve" style="width:auto;margin:8px 0 0;padding:7px 12px">Starve the CPU</button>');
+  $id('bn-starve').onclick = () => { starve = !starve; $id('bn-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; if (!playing){ replayTo(0); playing = true; syncBtns(); } };
+  updaters.push((dt) => {
+    const cap = harvard ? 160 : 100;                           // Harvard: separate code/data paths, so no bus conflicts
+    const want = playing ? (starve ? 100 : 55) : 4;
+    demand += (want - demand) * Math.min(1, dt * 3);
+    supply += (Math.min(demand, cap) - supply) * Math.min(1, dt * 3);
+    const stall = Math.max(0, demand - supply);
+    $id('bn-demand').textContent = Math.round(demand) + ' %'; $id('bn-d').style.width = Math.min(100, demand) + '%';
+    $id('bn-supply').textContent = Math.round(supply) + ' %'; $id('bn-s').style.width = Math.min(100, supply) + '%';
+    $id('bn-stall').textContent = Math.round(stall) + ' %'; $id('bn-st').style.width = Math.min(100, stall) + '%';
+    const bad = stall > 4; const v = $id('bn-verdict');
+    v.textContent = bad ? 'STARVED — CPU waiting on memory' : 'Fed'; v.classList.toggle('ok', !bad); v.classList.toggle('bad', bad);
+    $id('clk').textContent = cyc;
+    // the bottleneck "choking": while starved the CPU runs at a quarter speed, waiting on memory
+    starvedRate = bad ? .25 : 1;
+    // memory cells glow red while starved
+    cells.forEach(m => { if (bad && m.material.emissiveIntensity > 0){ m.material.emissive.setHex(C.hot); } });
+  });
+}
+addScene({ id:'cycle', label:'Von Neumann cycle', phase:'Phase 2', phaseDesc:'fetch · decode · execute · write-back', build: buildCycle,
+  panel(){ return `<h1>The von Neumann cycle</h1><p class="lead">fetch → decode → execute → write-back</p>
+    <p>A small program sits in memory as binary. Press <b>Play</b> or <b>Step</b> and watch the program counter (PC) walk through it: each step lights one bus and updates the register panel. ${sim()}</p>
+    <h2>The program</h2><ul>${VM.prog.slice(0,4).map((p, i) => `<li><code>${bin(parseInt(encodeInstr(i),2),16)}</code> &nbsp;${p.txt}</li>`).join('')}<li><code>${encodeInstr(4)}</code> &nbsp;HALT</li></ul>
+    <p>Result: R1 = 5, R2 = 7, R3 = 12, stored at address 20. This machine (16-bit words, five instructions) is simplified for teaching; real register semantics follow the <a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html" target="_blank" rel="noopener">Intel Software Developer\u2019s Manual</a>.</p>
+    <h2>Stored program, and the Harvard contrast</h2><p>Instructions and data are just numbers in the same memory — that is the stored-program idea. Toggle <b>Harvard</b> to give data its own memory and bus. Real CPUs are a hybrid: separate L1 instruction and data caches (Harvard-style) in front of one shared main memory.</p>
+    <h2>The bottleneck</h2><p>The CPU can only work as fast as memory feeds it. Press <b>Starve the CPU</b> to run a bandwidth-hungry workload and watch the stall meter climb while the cycle slows. ${sim()}</p>
+    <div class="src"><b>Model</b> the stored-program concept from Burks, Goldstine &amp; von Neumann (1945), <i>Preliminary Discussion of the Logical Design of an Electronic Computing Instrument</i>.</div>`; },
+  tour(){ tour.start([
+    { t:'One memory for everything', x:'Code and data live in the same words. Word 0 is the first instruction; word 20 will hold the answer.', obj: current.memG, run(){ current.replayTo(0); } },
+    { t:'Fetch', x:'The PC points at address 0. Its value crosses the <b>address bus</b> to memory, a read is asserted on the <b>control lines</b>, and the word comes back over the <b>data bus</b> into the IR.', obj: current.busA, run(){ current.replayTo(0); current.stepN(3); } },
+    { t:'Decode', x:'The control unit reads the opcode bits and decides which path to use.', obj: current.cu, run(){ current.stepN(1); } },
+    { t:'Execute and write-back', x:'The ALU does the work and the result goes into a register — no memory trip needed.', obj: current.alu, run(){ current.stepN(2); } },
+    { t:'The whole program', x:'The rest runs: two more instructions and a store back to memory. Press Play any time.', obj: current.cpu, run(){ current.play(); }, dwell: 9000 },
+  ]); } });
+
+/* ---- register the Phase 1 machine scene ---- */
+addScene({ id:'machine', label:'The computer', phase:'Phase 1', phaseDesc:'every part of a desktop computer', build: buildMachine,
+  panel(){ return dsPanel(DS.motherboard, 'Click any part in the scene to open its data sheet. Colored dots moving along the board are data on the buses.'); },
+  tour(){ tour.start([
+    { t:'The motherboard', x:'The city plan. Every part plugs into it, and the copper traces inside carry address, data and control signals.', obj: current.boardG },
+    { t:'The CPU', x:'The part that thinks. It fetches, decodes and executes instructions — billions per second.', obj: current.cpuG },
+    { t:'Cooling', x:'Nearly all the electricity a chip uses becomes heat. The heat spreader, heatsink and fan move it into the air.', obj: current.cooler },
+    { t:'Memory', x:'DRAM stores bits as charge on tiny capacitors. The pulsing you see is refresh: every cell is read and rewritten before it leaks away.', obj: current.ramG },
+    { t:'The GPU', x:'Thousands of small cores running the same math on huge batches of data. That is also why it trains neural networks.', obj: current.gpuG },
+    { t:'Storage', x:'NVMe SSD (no moving parts, microseconds) versus a hard disk (spinning platters, milliseconds).', obj: current.hddG },
+    { t:'Power and I/O', x:'The PSU feeds 12 V to voltage regulators that step it down to ~1 V for the CPU. USB and Ethernet bring the outside world in.', obj: current.ioG },
+  ]); } });
+
+/* ===== 10_datacenter.html ===== */
+
+/* =====================================================================
+   DATA CENTER — hall → rows → racks → GPU trays. Inference and training.
+   ===================================================================== */
+function buildDataCenter(){
+  clearWorld(); grid.visible = true;
+  const ROWS = 3, PER = 6;
+  const hall = group(); world.add(hall);
+  hall.add(box(52, .2, 36, M.std(0x11161c, {r:.9}), 0, -.1, 0));
+  register(hall, DS.dc_row); addLabel(hall, 'Data center hall', 0, .5, 17.2, {size:16});
+
+  const racks = [], ledStrips = [];
+  for (let r = 0; r < ROWS; r++){
+    const row = group(0, 0, -10 + r * 10); hall.add(row);
+    for (let i = 0; i < PER; i++){
+      const rk = group(-20 + i * 8, 0, 0); row.add(rk);
+      rk.add(box(3.2, 9, 1.6, M.std(0x151b23, {r:.6}), 0, 4.5, 0));                 // cabinet
+      for (let t = 0; t < 18; t++) rk.add(box(2.9, .32, 1.3, M.std(0x1f2a36, {r:.5}), 0, .6 + t * .42, 0));   // compute trays
+      for (let t = 0; t < 9; t++)  rk.add(box(2.9, .32, 1.3, M.std(0x23303d), 0, 8.2 - t * .3, 0));          // NVLink switch trays
+      const strip = box(.08, 8.4, .08, M.glow(C.warn, {i:.5}), 1.64, 4.5, .7); rk.add(strip); ledStrips.push(strip);
+      addLabel(rk, `R${r + 1}-${i + 1}`, 0, 9.6, 0, {size:14});
+      register(rk, DS.dc_rack); racks.push(rk);
+    }
+    const pipe = cyl(.16, .16, PER * 8 - 2, M.metal(C.blue), 0, .35, 2.2, 12); pipe.rotation.z = Math.PI / 2; row.add(pipe);
+  }
+  const cdus = [];
+  for (let r = 0; r < ROWS; r++){
+    const c = group(24, 0, -10 + r * 10); hall.add(c); c.add(box(2.6, 5, 2, M.std(0x1c2733)));
+    addLabel(c, 'CDU', 0, 5.8, 0, {size:10}); register(c, DS.dc_cdu); cdus.push(c);
+    heatParticles(c, [[0, 4.8, 0], [0, 7, 1], [0, 9, 3]], 20, {size:.1, speed:.4});
+  }
+  const spine = group(0, 0, 6); hall.add(spine);
+  spine.add(box(46, 1.2, 2.2, M.std(0x1a2330)));
+  for (let i = 0; i < 12; i++) spine.add(box(1.6, .9, 1.6, M.glow(C.teal, {i:.25}), -21 + i * 3.8, 1.05, 0));
+  addLabel(spine, 'Network fabric — spine / leaf switches', 0, 2.6, 0, {size:11});
+  register(spine, DS.dc_network);
+  const sub = group(-30, 0, 0); hall.add(sub); sub.add(box(5, 2.4, 3, M.std(0x2a303a))); sub.add(cyl(.2, .2, 5, M.metal(C.silver), 0, 3.5, 0));
+  addLabel(sub, 'Substation', 0, 6.5, 0, {size:10}); register(sub, DS.transformer);
+  for (let r = 0; r < ROWS; r++) packetStream(hall, [[-27.5, .3, -10 + r * 10], [20, .3, -10 + r * 10]], {color:C.warn, n:30, speed:1.4, size:.09});
+  const lb = group(0, 0, 15); hall.add(lb); lb.add(box(5, 1.2, 1.4, M.std(0x1c2733))); addLabel(lb, 'Load balancer / API gateway', 0, 2, 0, {size:10});
+  // request in → gateway → rack row 2; tokens out
+  const reqIn  = packetStream(hall, [[0, .6, 17.5], [0, .6, 15]], {color:C.blue,  n:5, speed:.7, size:.14}); reqIn.on = false;
+  const tokOut = packetStream(hall, [[0, .6, 14.3], [0, .6, 17.5]], {color:C.green, n:5, speed:.7, size:.16}); tokOut.on = false;
+  const toRack = packetStream(hall, [[0, .6, 14.3], [0, 1.2, 6], [-4, 1.2, 6], [-4, 1, 0]], {color:C.green, n:12, speed:1.2, size:.1}); toRack.on = false;
+
+  // training flows: forward (green up), backward (orange down) inside each rack, all-reduce (violet) via the spine
+  const fw = [], bw = [], grad = [];
+  for (let i = 0; i < racks.length; i++){
+    const rk = racks[i], x = rk.position.x, z = rk.parent.position.z;
+    fw.push(packetStream(rk, [[0, .5, .95], [0, 8.6, .95]], {color:C.green, n:12, speed:0, size:.07}));
+    bw.push(packetStream(rk, [[0, 8.6, -.95], [0, .5, -.95]], {color:C.warn, n:12, speed:0, size:.07}));
+    grad.push(packetStream(hall, [[x, 1, z + .9], [x, 1.3, 6]], {color:C.violet, n:8, speed:0, size:.09}));
+  }
+  fw.forEach(f => f.on = false); bw.forEach(f => f.on = false); grad.forEach(f => f.on = false);
+
+  const dcTabs = $id('dc-tabs'); dcTabs.classList.remove('hide');
+  dcTabs.innerHTML = '<button data-m="overview" class="on">Overview</button><button data-m="inference">Inference</button><button data-m="training">Training</button><button data-m="cooling">Power &amp; cooling</button>';
+  let mode = 'overview';
+  const MODE_TEXT = {
+    overview: 'Drag to orbit. Click a rack, a CDU or the network fabric for details.',
+    inference: 'Inference: a prompt arrives (blue), one rack runs the model, tokens stream out one at a time (green).',
+    training: 'Training: green rises (forward pass), orange falls (backward pass / gradients), violet carries gradients between racks (all-reduce).',
+    cooling: 'Power & cooling: amber is power from the substation; the CDUs carry rack heat away as warm coolant.',
+  };
+  function setMode(m){
+    mode = m; dcTabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    const inf = m === 'inference', trn = m === 'training';
+    reqIn.on = tokOut.on = toRack.on = inf;
+    fw.forEach(f => f.on = trn); bw.forEach(f => f.on = trn); grad.forEach(f => { f.on = trn; f.speed = 2.2; });
+    if (m === 'overview') framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.2, 1.4);
+    if (inf) flyTo(new THREE.Vector3(8, 9, 26), new THREE.Vector3(0, 3, 4), 1.5);
+    if (trn) flyTo(new THREE.Vector3(0, 26, 24), new THREE.Vector3(0, 2, -2), 1.5);
+    if (m === 'cooling') flyTo(new THREE.Vector3(30, 10, 12), new THREE.Vector3(22, 3, -2), 1.5);
+    $id('hint').textContent = MODE_TEXT[m];
+  }
+  dcTabs.onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
+  updaters.push((dt, t) => {
+    const k = (Math.sin(t * 2) + 1) / 2;
+    ledStrips.forEach((s, i) => { s.material.emissiveIntensity = (mode === 'overview' ? .3 : .6) + k * .6 * ((i * 7) % 5 === 0 ? 1 : .4); });
+    if (mode === 'training'){
+      const ph = (t * .5) % 2, forward = ph < 1;          // alternate forward / backward, 2 s each
+      fw.forEach(f => f.speed = forward ? 3 : 0); bw.forEach(f => f.speed = forward ? 0 : 3);
+      grad.forEach(f => f.speed = ph > 1.5 ? 3 : 0);        // all-reduce after the backward pass
+    }
+  });
+  Object.assign(current, { hall, racks, spine, lb, cdus, setMode, get mode(){ return mode; } });
+  window.__cgdc.dc = () => current;
+  framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.2, .01);
+}
+
+addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:'how a DC serves an LLM response', build: buildDataCenter,
+  panel(){ return `<h1>Inside a data center</h1><p class="lead">from a prompt to a trained model</p>
+    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons above the scene to switch between <b>Inference</b>, <b>Training</b> and <b>Power &amp; cooling</b>. Flow animations are ${sim()}.</p>
+    <h2>Inference: answering a prompt</h2><ol>
+    <li><b>Your text arrives</b> at the load balancer / API gateway over the internet.</li>
+    <li><b>It is turned into tokens</b> — integer IDs from a vocabulary — and embedded into vectors.</li>
+    <li><b>The weights are already in GPU memory</b> (HBM). A large model is split across many GPUs, which is why serving it needs whole racks.</li>
+    <li><b>Forward pass</b>: the tokens flow through dozens of transformer layers, each multiplying by weight matrices.</li>
+    <li><b>Sampling</b>: the output is a probability for every token in the vocabulary; the next token is chosen and appended.</li>
+    <li><b>Repeat</b> — one token at a time, which is why long answers take longer.</li></ol>
+    <p>Two phases with different economics. The first token pays the <b>prefill</b> cost (processing the whole prompt). Each later token is a <b>decode</b> step: it reads all the weights but does little math, so it is limited by memory bandwidth rather than compute. That is why data center GPUs chase HBM bandwidth.</p>
+    <h2>Training: how the model got that way</h2><ol>
+    <li><b>Forward pass</b> on a batch of examples (green, rising).</li>
+    <li><b>Loss</b> — compare the prediction with the real next token.</li>
+    <li><b>Backward pass</b> (orange, falling): the chain rule gives a gradient for every weight.</li>
+    <li><b>All-reduce</b> (violet): every GPU exchanges gradients with every other so the copies stay identical. This is the step that needs NVLink inside the rack and InfiniBand or Ethernet between racks.</li>
+    <li><b>Optimizer step</b>: nudge every weight against its gradient. Repeat, trillions of times.</li></ol>
+    <h2>Why a data center and not one PC</h2><p>The weights, gradients and optimizer state of a frontier model far exceed what one GPU holds, so the model is split across thousands of GPUs that must behave as one.</p>
+    <div class="src"><b>Sources</b><ul><li>${SRC.gb200}</li></ul></div>`; },
+  tour(){ tour.start([
+    { t:'The hall', x:'Rows of racks in a hall. Cold coolant in, hot coolant out; the heat ends up outside the building.', obj: current.hall },
+    { t:'One rack, one computer', x:'A GB200 NVL72 rack holds 72 GPUs and 36 CPUs joined by NVLink, so they act as a single accelerator.', obj: current.racks[7] },
+    { t:'The network fabric', x:'During training every GPU must exchange gradients with every other GPU each step. Spine-leaf switches carry that traffic.', obj: current.spine, run(){ current.setMode('training'); } },
+    { t:'Cooling', x:'At roughly 120 kW per rack, air cannot carry the heat away. Liquid loops move it to a coolant distribution unit.', obj: current.cdus[1], run(){ current.setMode('cooling'); } },
+  ]); } });
+
+/* ===== 99_tail.html ===== */
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+buildTabs();
+readme();
+showScene('machine');
+resize(); loop();
+$('#loading').style.display = 'none';
+document.getElementById('app').style.visibility = 'visible';
+window.__cgdc.ready = true;
+</script>
+</body>
+</html>

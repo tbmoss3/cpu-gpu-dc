@@ -1,0 +1,9 @@
+{
+  "$schema": "https://railpack.com/schema.json",
+  "version": "1",
+  "services": {
+    "web": {
+      "start": "python3 server.py"
+    }
+  }
+}

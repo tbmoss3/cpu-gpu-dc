@@ -1,0 +1,58 @@
+
+  genSteps(); offAll(); refresh(-1); panel(); drawCtl();
+  $id('state-panel').classList.remove('hide'); $id('clockbox').classList.remove('hide'); $id('bottleneck').classList.remove('hide');
+  Object.assign(current, { memG, cpu, busA, busD, busC, cu, alu, replayTo, stepN(n){ playing = false; for (let i = 0; i < n; i++) doStep(1); }, play(){ playing = true; speed = 1; syncBtns(); } });
+  // slightly elevated frontal view: this scene is a flat diagram, so keep the buses parallel and readable
+  flyTo(new THREE.Vector3(7, 13, 40), new THREE.Vector3(7, 5, 0), .01);   // pulled back + shifted right: the left third of the stage holds the register/memory panel
+
+  /* ---- von Neumann bottleneck meter (simulated) ---- */
+  let demand = 0, supply = 0, starve = false;
+  const bnSub = $id('bn-sub'); if (bnSub) bnSub.innerHTML = 'Memory traffic, simulated ' + sim();
+  if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<button class="btn ghost-btn" id="bn-starve" style="width:auto;margin:8px 0 0;padding:7px 12px">Starve the CPU</button>');
+  $id('bn-starve').onclick = () => { starve = !starve; $id('bn-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; if (!playing){ replayTo(0); playing = true; syncBtns(); } };
+  updaters.push((dt) => {
+    const cap = harvard ? 160 : 100;                           // Harvard: separate code/data paths, so no bus conflicts
+    const want = playing ? (starve ? 100 : 55) : 4;
+    demand += (want - demand) * Math.min(1, dt * 3);
+    supply += (Math.min(demand, cap) - supply) * Math.min(1, dt * 3);
+    const stall = Math.max(0, demand - supply);
+    $id('bn-demand').textContent = Math.round(demand) + ' %'; $id('bn-d').style.width = Math.min(100, demand) + '%';
+    $id('bn-supply').textContent = Math.round(supply) + ' %'; $id('bn-s').style.width = Math.min(100, supply) + '%';
+    $id('bn-stall').textContent = Math.round(stall) + ' %'; $id('bn-st').style.width = Math.min(100, stall) + '%';
+    const bad = stall > 4; const v = $id('bn-verdict');
+    v.textContent = bad ? 'STARVED — CPU waiting on memory' : 'Fed'; v.classList.toggle('ok', !bad); v.classList.toggle('bad', bad);
+    $id('clk').textContent = cyc;
+    // the bottleneck "choking": while starved the CPU runs at a quarter speed, waiting on memory
+    starvedRate = bad ? .25 : 1;
+    // memory cells glow red while starved
+    cells.forEach(m => { if (bad && m.material.emissiveIntensity > 0){ m.material.emissive.setHex(C.hot); } });
+  });
+}
+addScene({ id:'cycle', label:'Von Neumann cycle', phase:'Phase 2', phaseDesc:'fetch · decode · execute · write-back', build: buildCycle,
+  panel(){ return `<h1>The von Neumann cycle</h1><p class="lead">fetch → decode → execute → write-back</p>
+    <p>A small program sits in memory as binary. Press <b>Play</b> or <b>Step</b> and watch the program counter (PC) walk through it: each step lights one bus and updates the register panel. ${sim()}</p>
+    <h2>The program</h2><ul>${VM.prog.slice(0,4).map((p, i) => `<li><code>${bin(parseInt(encodeInstr(i),2),16)}</code> &nbsp;${p.txt}</li>`).join('')}<li><code>${encodeInstr(4)}</code> &nbsp;HALT</li></ul>
+    <p>Result: R1 = 5, R2 = 7, R3 = 12, stored at address 20. This machine (16-bit words, five instructions) is simplified for teaching; real register semantics follow the <a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html" target="_blank" rel="noopener">Intel Software Developer\u2019s Manual</a>.</p>
+    <h2>Stored program, and the Harvard contrast</h2><p>Instructions and data are just numbers in the same memory — that is the stored-program idea. Toggle <b>Harvard</b> to give data its own memory and bus. Real CPUs are a hybrid: separate L1 instruction and data caches (Harvard-style) in front of one shared main memory.</p>
+    <h2>The bottleneck</h2><p>The CPU can only work as fast as memory feeds it. Press <b>Starve the CPU</b> to run a bandwidth-hungry workload and watch the stall meter climb while the cycle slows. ${sim()}</p>
+    <div class="src"><b>Model</b> the stored-program concept from Burks, Goldstine &amp; von Neumann (1945), <i>Preliminary Discussion of the Logical Design of an Electronic Computing Instrument</i>.</div>`; },
+  tour(){ tour.start([
+    { t:'One memory for everything', x:'Code and data live in the same words. Word 0 is the first instruction; word 20 will hold the answer.', obj: current.memG, run(){ current.replayTo(0); } },
+    { t:'Fetch', x:'The PC points at address 0. Its value crosses the <b>address bus</b> to memory, a read is asserted on the <b>control lines</b>, and the word comes back over the <b>data bus</b> into the IR.', obj: current.busA, run(){ current.replayTo(0); current.stepN(3); } },
+    { t:'Decode', x:'The control unit reads the opcode bits and decides which path to use.', obj: current.cu, run(){ current.stepN(1); } },
+    { t:'Execute and write-back', x:'The ALU does the work and the result goes into a register — no memory trip needed.', obj: current.alu, run(){ current.stepN(2); } },
+    { t:'The whole program', x:'The rest runs: two more instructions and a store back to memory. Press Play any time.', obj: current.cpu, run(){ current.play(); }, dwell: 9000 },
+  ]); } });
+
+/* ---- register the Phase 1 machine scene ---- */
+addScene({ id:'machine', label:'The computer', phase:'Phase 1', phaseDesc:'every part of a desktop computer', build: buildMachine,
+  panel(){ return dsPanel(DS.motherboard, 'Click any part in the scene to open its data sheet. Colored dots moving along the board are data on the buses.'); },
+  tour(){ tour.start([
+    { t:'The motherboard', x:'The city plan. Every part plugs into it, and the copper traces inside carry address, data and control signals.', obj: current.boardG },
+    { t:'The CPU', x:'The part that thinks. It fetches, decodes and executes instructions — billions per second.', obj: current.cpuG },
+    { t:'Cooling', x:'Nearly all the electricity a chip uses becomes heat. The heat spreader, heatsink and fan move it into the air.', obj: current.cooler },
+    { t:'Memory', x:'DRAM stores bits as charge on tiny capacitors. The pulsing you see is refresh: every cell is read and rewritten before it leaks away.', obj: current.ramG },
+    { t:'The GPU', x:'Thousands of small cores running the same math on huge batches of data. That is also why it trains neural networks.', obj: current.gpuG },
+    { t:'Storage', x:'NVMe SSD (no moving parts, microseconds) versus a hard disk (spinning platters, milliseconds).', obj: current.hddG },
+    { t:'Power and I/O', x:'The PSU feeds 12 V to voltage regulators that step it down to ~1 V for the CPU. USB and Ethernet bring the outside world in.', obj: current.ioG },
+  ]); } });

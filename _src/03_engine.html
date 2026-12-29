@@ -1,0 +1,156 @@
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- basic setup ---------- */
+const $ = s => document.querySelector(s);
+const canvas = $('#c3d');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
+camera.position.set(14, 10, 18);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.addEventListener('start', () => { if (tour.active && tour.playing) tour.pause('free roam'); });
+
+function resize(){
+  const w = canvas.clientWidth || canvas.parentElement.clientWidth, h = canvas.clientHeight || canvas.parentElement.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+/* ---------- lighting ---------- */
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x101418, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(8, 14, 10); scene.add(key);
+const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
+const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
+
+/* ---------- colors ---------- */
+const C = { pcb:0x0d3b2e, pcbDark:0x0a2e24, gold:0xd9a441, silver:0xb9c2cc, dark:0x1b222c, black:0x0e1218,
+  silicon:0x2b3a55, die:0x3a4f78, green:0x5ee1a0, blue:0x6fb3ff, warn:0xffb454, hot:0xff6b5e, violet:0xa98bff,
+  copper:0xc77b3a, plastic:0x11161d, ram:0x1d6b3a, white:0xe8edf3, grey:0x3a4454, teal:0x2fd6c0 };
+
+/* ---------- picking, outline, tooltip, labels ---------- */
+const pickables = [];           // meshes with userData.info
+const raycaster = new THREE.Raycaster(); const pointer = new THREE.Vector2();
+let selected = null, hovered = null;
+function register(obj, info){ obj.userData.info = info; pickables.push(obj); return obj; }
+let outlineBox = null;
+function outline(obj){
+  if (outlineBox){ scene.remove(outlineBox); outlineBox.geometry.dispose(); outlineBox.material.dispose(); outlineBox = null; }
+  if (!obj) return;
+  outlineBox = new THREE.Box3Helper(new THREE.Box3().setFromObject(obj), 0x5ee1a0);
+  outlineBox.material.transparent = true; outlineBox.material.opacity = 0.95; scene.add(outlineBox);
+}
+const tip = $('#tip');
+function pick(e){
+  const r = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1; pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables, true);
+  for (const h of hits){ let o = h.object; while (o && !o.userData.info) o = o.parent; if (o) return o; }
+  return null;
+}
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  const o = pick(e);
+  if (o !== hovered){ hovered = o; canvas.style.cursor = o ? 'pointer' : ''; }
+  if (o){ tip.innerHTML = `<b>${o.userData.info.name}</b>`; tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; tip.classList.add('on'); }
+  else tip.classList.remove('on');
+});
+canvas.addEventListener('pointerleave', () => tip.classList.remove('on'));
+let downAt = null;
+canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const o = pick(e); if (o) select(o);
+});
+
+/* ---------- text labels (sprites) ---------- */
+const labelSprites = [];
+function makeLabel(text, {color='#e8edf3', size=13, bg='rgba(7,9,13,.75)'} = {}){
+  const pad = 6, cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  ctx.font = `600 ${size*2}px ui-sans-serif,system-ui,sans-serif`;
+  const w = Math.ceil(ctx.measureText(text).width) + pad*4, h = size*2 + pad*2;
+  cv.width = w; cv.height = h;
+  ctx.font = `600 ${size*2}px ui-sans-serif,system-ui,sans-serif`;
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 8); ctx.fill();
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, pad*2, h/2);
+  const tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
+  const k = 0.011; sp.scale.set(w*k, h*k, 1); sp.renderOrder = 10;
+  labelSprites.push(sp); return sp;
+}
+function clearLabels(){ labelSprites.length = 0; }
+
+/* ---------- camera transitions ---------- */
+const camAnim = {t:1, dur:1.2, from:{p:new THREE.Vector3(), t:new THREE.Vector3()}, to:{p:new THREE.Vector3(), t:new THREE.Vector3()}};
+function flyTo(pos, target, dur=1.3){
+  camAnim.from.p.copy(camera.position); camAnim.from.t.copy(controls.target);
+  camAnim.to.p.copy(pos); camAnim.to.t.copy(target); camAnim.t = 0; camAnim.dur = dur;
+}
+function ease(x){ return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2; }
+function frameObject(obj, pad=2.2, dur=1.2){
+  const box = new THREE.Box3().setFromObject(obj); const c = box.getCenter(new THREE.Vector3());
+  const s = box.getSize(new THREE.Vector3()); const r = Math.max(s.x, s.y, s.z) * pad;
+  const dir = new THREE.Vector3(1, 0.75, 1.15).normalize();
+  flyTo(c.clone().add(dir.multiplyScalar(r)), c, dur);
+}
+function framePoints(points, pad=1.5, dur=1.4){
+  const box = new THREE.Box3(); points.forEach(p => box.expandByPoint(p));
+  const c = box.getCenter(new THREE.Vector3()); const s = box.getSize(new THREE.Vector3());
+  const r = Math.max(s.x, s.y, s.z) * pad;
+  flyTo(c.clone().add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(r)), c, dur);
+}
+
+/* ---------- scene registry ---------- */
+const scenes = [];
+let current = null, world = null;
+const updaters = [];
+/* temperature-coloured particle stream along a curve (cooling / heat) */
+function heatParticles(parent, pts, n = 30, {size=.09, speed=.35} = {}){
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(size, 6, 6), new THREE.MeshBasicMaterial({transparent:true, opacity:.85}), n);
+  inst.frustumCulled = false; inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  const off = Array.from({length:n}, () => Math.random());
+  const hot = new THREE.Color(0xff5a2a), cool = new THREE.Color(0x3a7bd5), tmp = new THREE.Color();
+  const d = new THREE.Object3D(); parent.add(inst);
+  updaters.push((dt) => {
+    for (let i = 0; i < n; i++){
+      off[i] = (off[i] + dt * speed * (.6 + (i % 5) * .1)) % 1;
+      d.position.copy(curve.getPointAt(off[i])); d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
+      inst.setColorAt(i, tmp.copy(hot).lerp(cool, off[i]));
+    }
+    inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  });
+  return inst;
+}
+function addScene(def){ scenes.push(def); return def; }
+function clearWorld(){
+  if (world){ scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m.dispose()); } }); }
+  world = new THREE.Group(); scene.add(world);
+  pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; outline(null); tip.classList.remove('on');
+}
+function tick(dt, t){ for (const f of updaters) f(dt, t); }
+
+/* ---------- render loop ---------- */
+const clock = new THREE.Clock();
+let frames = 0, lastWall = performance.now();
+/* real elapsed seconds since the previous frame, for anything that must keep real time (the instruction clock) */
+function wallDt(){ const n = performance.now(), d = Math.min((n - lastWall) / 1000, .25); lastWall = n; return d; }
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (camAnim.t < 1){ camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur); const k = ease(camAnim.t);
+    camera.position.lerpVectors(camAnim.from.p, camAnim.to.p, k); controls.target.lerpVectors(camAnim.from.t, camAnim.to.t, k); }
+  tick(dt, t); controls.update(); renderer.render(scene, camera); frames++;
+}
+window.__cgdc = { frames: () => frames, scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
+addEventListener('error', e => window.__cgdc.errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.reason)));

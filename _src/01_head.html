@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>CPU · GPU · Data Center — an interactive 3D explainer</title>
+<meta name="description" content="Fly through a computer from silicon to data center. Click any part to learn what it does. Watch a program execute one clock at a time. See how a data center serves an LLM.">
+<style>
+:root{
+  --bg:#07090d; --panel:#0f1319; --panel2:#151b24; --line:#232c38; --ink:#e8edf3; --muted:#8a96a6;
+  --accent:#5ee1a0; --accent2:#6fb3ff; --warn:#ffb454; --hot:#ff6b5e; --r:10px; --fs:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:400 var(--fs)/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+canvas{display:block}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:56px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 410px;grid-template-areas:"top top" "view panel"}
+#top{grid-area:top;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel);z-index:20;position:relative}
+#top .brand{font-weight:700;letter-spacing:.02em;white-space:nowrap;font-size:17px}
+#top .brand small{color:var(--muted);font-weight:500;margin-left:8px;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase}
+#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+#tabs::-webkit-scrollbar{display:none}
+.tab{padding:8px 14px;border-radius:8px;color:var(--muted);white-space:nowrap;font-weight:600;font-size:14px;border:1px solid transparent}
+.tab:hover{color:var(--ink);background:var(--panel2)}
+.tab.active{color:var(--ink);background:var(--panel2);border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
+#view{grid-area:view;position:relative;min-width:0;min-height:0;background:radial-gradient(1200px 700px at 50% 40%,#0b1018 0%,var(--bg) 70%)}
+#c3d{position:absolute;inset:0;width:100%;height:100%;outline:none;touch-action:none}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(15,19,25,.86);border:1px solid var(--line);padding:6px 13px;border-radius:999px;font-size:13px;color:var(--muted);pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .3s;z-index:12}
+#hint.on{opacity:1}
+#panel{grid-area:panel;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:22px 24px 32px;position:relative;z-index:15}
+#panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+#tip{position:absolute;pointer-events:none;background:rgba(15,19,25,.94);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;z-index:30;transform:translate(-50%,-135%);white-space:nowrap;opacity:0;transition:opacity .12s;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#tip.on{opacity:1}#tip b{color:var(--accent)}
+.ov{position:absolute;z-index:25;background:rgba(15,19,25,.92);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;backdrop-filter:blur(8px);box-shadow:0 10px 40px rgba(0,0,0,.5);font-size:14px}
+.ov h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;font-weight:600}
+#state-panel{left:16px;top:16px;width:250px;max-height:calc(100% - 150px);overflow-y:auto}
+#state-panel::-webkit-scrollbar{width:6px}#state-panel::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+#reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+#reg-grid div{display:flex;justify-content:space-between;border-bottom:1px dashed #1c242f;padding:2px 0}
+#reg-grid span:first-child{color:var(--muted)}
+#reg-grid span:last-child{font-variant-numeric:tabular-nums}
+#reg-grid div.hot span{color:var(--accent);font-weight:700}
+#mem{margin-top:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5}
+#mem .row{display:grid;grid-template-columns:30px 1fr;gap:8px;padding:1px 4px;border-radius:3px;white-space:nowrap}
+#mem .row span:last-child{overflow:hidden;text-overflow:ellipsis}
+#mem .row .a{color:var(--muted)}
+#mem .row.pc{color:var(--accent);font-weight:700}
+#mem .row.hot{background:rgba(94,225,160,.10)}
+#clockbox{position:absolute;right:16px;top:16px;min-width:190px}
+#clockbox .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--accent)}
+#clockbox .sub{color:var(--muted);font-size:12.5px}
+#phase-label{position:absolute;left:230px;top:14px;right:16px;text-align:center;pointer-events:none;z-index:10}
+#phase-label .t{font-size:17px;font-weight:700;letter-spacing:.02em}
+#phase-label .d{font-size:13px;color:var(--muted);max-width:520px;margin-top:2px}
+#controls{left:16px;bottom:16px;right:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px}
+#controls .btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-weight:600;font-size:14px;min-height:38px}
+#controls .btn:hover{border-color:#34445a}
+#controls .btn.primary{background:var(--accent);color:#062016;border-color:var(--accent)}
+#controls .btn:disabled{opacity:.4;cursor:not-allowed}
+#controls .speed{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:130px;height:4px;background:var(--line);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #062016}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #062016}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{padding:8px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--panel2);color:var(--accent)}
+#tourbox{right:16px;bottom:16px;width:min(380px,calc(100% - 32px))}
+#tourbox .tt{font-size:16px;font-weight:700;margin-bottom:4px}
+#tourbox .tx{color:#c6cfda;line-height:1.55;font-size:14px}
+#tourbox .nav{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:12px}
+#tourbox .nav .n{color:var(--muted);font-size:12.5px}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:6px}
+#panel h1{font-size:24px;line-height:1.2;margin-bottom:6px;font-weight:700;letter-spacing:-.01em}
+#panel h2{font-size:16px;margin:20px 0 6px;font-weight:700}
+#panel p{color:#c6cfda;margin:8px 0;font-size:14.5px}
+#panel .lead{font-size:15.5px;color:var(--ink)}
+#panel ul{margin:8px 0 8px 18px;color:#c6cfda;font-size:14.5px}
+#panel li{margin:4px 0}
+#panel code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:var(--panel2);padding:1px 5px;border-radius:4px}
+.spec{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
+.spec td{padding:6px 0;border-bottom:1px solid #1a212b;vertical-align:top}
+.spec td:first-child{color:var(--muted);width:42%;padding-right:10px}
+.spec td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+/* spec key/value rows */
+.kv{display:grid;grid-template-columns:minmax(0,42%) 1fr;gap:0 14px;margin:8px 0;font-size:14px}
+.kv>div{display:contents}
+.kv span{color:var(--muted);padding:6px 0;border-bottom:1px solid #1a212b;line-height:1.4}
+.kv b{font-weight:600;padding:6px 0;border-bottom:1px solid #1a212b;text-align:right;font-variant-numeric:tabular-nums;line-height:1.4}
+@media (max-width:760px){.kv{grid-template-columns:1fr;gap:0}.kv b{text-align:left;border-bottom:none;padding-top:0}.kv span{border-bottom:none;padding-bottom:0}}
+.sim{display:inline-block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border:1px solid rgba(255,180,84,.4);padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.src{font-size:12.5px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:10px;line-height:1.6}
+.src a{word-break:break-all}
+.note{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 12px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px;color:#c6cfda}
+.note.w{border-left-color:var(--warn)}
+.nav-list{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.nav-list button{padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:#c6cfda;font-weight:600}
+.nav-list button:hover,.nav-list button.on{border-color:var(--accent);color:var(--accent)}
+.big-btn{display:block;width:100%;padding:12px 16px;border-radius:10px;background:var(--accent);color:#062016;font-weight:700;font-size:15px;text-align:center;margin:12px 0}
+.big-btn:hover{filter:brightness(1.08)}
+.ghost-btn{display:block;width:100%;padding:11px 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:14px;text-align:center;margin:8px 0}
+.ghost-btn:hover{border-color:#34445a}
+.meter{margin:10px 0}
+.meter .l{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:4px}
+.meter .l b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.meter .bar{height:8px;background:#1a212b;border-radius:4px;overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .15s linear}
+.meter .bar i.w{background:var(--warn)}.meter .bar i.h{background:var(--hot)}
+#bottleneck{right:16px;bottom:76px;width:min(270px,calc(100% - 32px))}
+#bottleneck .t{font-weight:700;font-size:15px;margin-bottom:2px}
+#bottleneck .d{color:var(--muted);font-size:13px}
+#bottleneck .verdict{margin-top:10px;font-size:14px;font-weight:600}
+#bottleneck .verdict.ok{color:var(--accent)}#bottleneck .verdict.bad{color:var(--hot)}
+.chart{margin:10px 0}
+.chart .cr{display:grid;grid-template-columns:120px 1fr 80px;gap:10px;align-items:center;font-size:13px;margin:5px 0}
+.chart .cr .n{color:#c6cfda;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart .cr .b{height:10px;background:#1a212b;border-radius:5px;overflow:hidden}
+.chart .cr .b i{display:block;height:100%;border-radius:5px}
+.chart .cr .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+#loading{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted);font-size:14px}
+#loading .sp{width:36px;height:36px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;font-weight:700;margin-right:6px;vertical-align:middle}
+.badge.res{background:rgba(255,110,94,.15);color:#ff8f84;border:1px solid rgba(255,110,94,.3)}
+.badge.com{background:rgba(94,225,160,.15);color:var(--accent);border:1px solid rgba(94,225,160,.3)}
+.badge.sca{background:rgba(111,179,255,.15);color:var(--accent2);border:1px solid rgba(111,179,255,.3)}
+#loadfail{position:fixed;inset:0;background:var(--bg);z-index:99;display:none;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--muted)}
+#dc-tabs{position:absolute;left:16px;top:16px;z-index:25;display:flex;flex-direction:column;gap:6px;width:200px}
+#dc-tabs button{padding:8px 13px;border-radius:8px;background:rgba(15,19,25,.92);border:1px solid var(--line);font-weight:600;font-size:13.5px;color:var(--muted)}
+#dc-tabs button.on{color:var(--accent);border-color:var(--accent)}
+.m-only{display:none}
+@media (max-width:980px){
+  #app{grid-template-columns:1fr;grid-template-rows:52px minmax(0,1fr) auto;grid-template-areas:"top" "view" "panel"}
+  #top{padding:0 12px;gap:10px}
+  #top .brand small{display:none}
+  .tab{padding:7px 11px;font-size:13px}
+  #panel{border-left:0;border-top:1px solid var(--line);height:36vh;padding:16px 16px 24px}
+  #panel.closed{display:none}
+  .m-only{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+  .m-only.on{color:var(--accent);border-color:var(--accent)}
+  #view{min-height:260px}
+  #state-panel{width:222px;left:10px;top:10px;padding:10px 12px}
+  #reg-grid{font-size:12px}
+  #clockbox{right:10px;top:10px;min-width:140px;padding:10px 12px}#clockbox .big{font-size:22px}
+  #controls{left:10px;right:10px;bottom:10px;gap:8px;padding:8px 10px}
+  #controls .btn{padding:7px 11px;font-size:13px;min-height:34px}
+  input[type=range]{width:90px}
+  #bottleneck{right:10px;bottom:70px;width:min(290px,calc(100% - 20px))}
+  #tourbox{right:10px;bottom:10px}
+  #phase-label{top:6px}#phase-label .d{display:none}#phase-label .t{font-size:14px}
+  #panel h1{font-size:20px}
+  #dc-tabs{left:10px;top:44px}
+  .chart .cr{grid-template-columns:90px 1fr 64px;font-size:12px}
+}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="loading"><div class="sp"></div><div>Loading 3D engine…</div></div>
+<div id="loadfail"><div><b style="color:var(--ink)">Could not load the 3D engine.</b><br>This page loads Three.js from a CDN, so it needs an internet connection.<br><button class="ghost-btn" style="margin-top:14px" onclick="location.reload()">Retry</button></div></div>
+<div id="app">
+  <header id="top">
+    <div class="brand">CPU · GPU · DC <small>how a computer works</small></div>
+    <nav id="tabs" aria-label="Scenes"></nav>
+    <button class="m-only" id="mpanel" aria-label="Toggle info panel">ⓘ Info</button>
+  </header>
+  <main id="view">
+    <canvas id="c3d"></canvas>
+    <div id="phase-label"><div class="t"></div><div class="d"></div></div>
+    <div id="state-panel" class="ov hide">
+      <h4>Registers</h4><div id="reg-grid"></div>
+      <div id="mem"></div>
+    </div>
+    <div id="clockbox" class="ov hide">
+      <h4>Clock</h4><div class="big" id="clk">0</div><div class="sub" id="clk-sub">cycles</div>
+    </div>
+    <div id="bottleneck" class="ov hide">
+      <div class="t">Von Neumann bottleneck</div>
+      <div class="d" id="bn-sub">Memory traffic, simulated</div>
+      <div class="meter"><div class="l"><span>CPU demand</span><b id="bn-demand">—</b></div><div class="bar"><i id="bn-d"></i></div></div>
+      <div class="meter"><div class="l"><span>Memory delivering</span><b id="bn-supply">—</b></div><div class="bar"><i id="bn-s" class="w"></i></div></div>
+      <div class="meter"><div class="l"><span>CPU stalled</span><b id="bn-stall">—</b></div><div class="bar"><i id="bn-st" class="h"></i></div></div>
+      <div class="verdict ok" id="bn-verdict">Fed</div>
+    </div>
+    <div id="dc-tabs" class="hide"></div>
+    <div id="controls" class="ov hide"></div>
+    <div id="tourbox" class="ov hide">
+      <div class="tt"></div><div class="tx"></div>
+      <div class="nav"><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-prev">‹ Back</button><span class="n"></span><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-next">Next ›</button></div>
+    </div>
+    <div id="tip"></div>
+    <div id="hint"></div>
+  </main>
+  <aside id="panel" aria-live="polite"></aside>
+</div>

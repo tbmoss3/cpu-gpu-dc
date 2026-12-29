@@ -1,0 +1,109 @@
+
+  /* ---- step engine: each instruction is a fixed sequence of micro-steps ---- */
+  const dec = n => String(n);
+  function drawLabel(l, txt, {font = '600 26px ui-sans-serif,system-ui,sans-serif', color = '#5ee1a0'} = {}){
+    if (!l || l.userData.txt === txt) return;           // only redraw when the text changes
+    l.userData.txt = txt;
+    const cv = l.material.map.image, ctx = cv.getContext('2d'); cv.width = cv.width; ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, 8, cv.height / 2); l.material.map.needsUpdate = true;
+  }
+  function setVal(g, txt, color='#5ee1a0'){ drawLabel(g.userData.val, txt, {color}); }
+  function refresh(hot){
+    setVal(rPC, dec(VM.pc)); setVal(rIR, bin(VM.ir, 16).slice(0, 8)); setVal(rMAR, dec(VM.mar)); setVal(rMDR, bin(VM.mdr, 8));
+    rRegs.forEach((g, i) => setVal(g, dec(VM.reg[RN[i]])));
+    cells.forEach((m, a) => {
+      const l = m.parent.children[1];
+      const col = a === VM.mar ? '#5ee1a0' : (a < 5 ? '#c6cfda' : '#7f8b99');
+      drawLabel(l, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, {font:'600 18px ui-monospace,monospace', color: col});
+      const hotNow = a === hot;
+      if (m.userData.hot !== hotNow){ m.userData.hot = hotNow; m.material.emissive.setHex(hotNow ? C.green : 0); m.material.emissiveIntensity = hotNow ? .8 : 0; }
+    });
+    if (harvard && dcell) drawLabel(dcell.parent.children[1], `20  ${bin(VM.mem[20], 16)}`, {font:'600 18px ui-monospace,monospace'});
+  }
+  function panel(){
+    $id('reg-grid').innerHTML = ['PC','IR','MAR','MDR', ...RN].map(k => `<div class="${lastTouched.has(k) ? 'hot' : ''}"><span>${k}</span><span>${k === 'PC' ? dec(VM.pc) : k === 'IR' ? '0x' + VM.ir.toString(16).toUpperCase().padStart(4,'0') : k === 'MAR' ? dec(VM.mar) : k === 'MDR' ? '0x' + VM.mdr.toString(16).toUpperCase().padStart(4,'0') : dec(VM.reg[k])}</span></div>`).join('');
+    const row = (a, tag) => `<div class="row ${a === VM.pc ? 'pc' : ''}"><span class="a">${a}</span><span>${bin(VM.mem[a], 16)}${a < 5 ? '  ' + VM.prog[a].txt : a === 20 && VM.mem[a] ? '  = ' + VM.mem[a] : ''}</span></div>`;
+    if (!harvard) $id('mem').innerHTML = VM.mem.map((_, a) => row(a)).join('');
+    else $id('mem').innerHTML = '<div class="row"><span class="a">I</span><span>Instruction memory</span></div>' + [0,1,2,3,4].map(a => row(a)).join('') + '<div class="row"><span class="a">D</span><span>Data memory</span></div>' + row(20);
+  }
+  const lastTouched = new Set();
+  let steps = [], stepIdx = 0, playing = false, speed = 1, cyc = 0, acc = 0, harvard = false, starvedRate = 1;
+  const E = (b, k, hex) => core.lit(b, hex, k);
+  function genSteps(){
+    steps = [];
+    if (VM.pc >= 5) return;
+    const p = VM.prog[VM.pc];
+    const mark = (...ks) => { lastTouched.clear(); ks.forEach(k => lastTouched.add(k)); };
+    const off = () => { core.pA.on = core.pC.on = core.pD.on = false; E(busA, 0); E(busC, 0); E(busD, 0); };
+    steps.push({ desc:'Fetch: PC → MAR (address bus)', run(){ VM.mar = VM.pc; mark('PC','MAR'); core.pA.on = true; core.pA.speed = 3; E(busA, 1.6, C.gold); } });
+    steps.push({ desc:'Fetch: control line "read" asserted', run(){ core.pC.on = true; core.pC.speed = 3; E(busC, 1.6, C.violet); } });
+    steps.push({ desc:'Fetch: memory → MDR → IR (data bus)', run(){ VM.mdr = VM.mem[VM.mar]; VM.ir = VM.mdr; mark('MDR','IR'); core.pD.on = true; core.pD.speed = 3; E(busD, 1.6, C.green); } });
+    steps.push({ desc:'Decode: control unit reads the opcode', run(){ mark('IR'); off(); } });
+    if (p.op === 'ADDI'){
+      steps.push({ desc:'Execute: ALU adds the immediate', run(){ aluGl.material.opacity = .95; } });
+      steps.push({ desc:`Write-back: result → ${p.rd}`, run(){ VM.reg[p.rd] = p.a; mark(p.rd); aluGl.material.opacity = 0; } });
+    } else if (p.op === 'ADD'){
+      steps.push({ desc:`Execute: read ${p.rs} and ${p.rt}`, run(){ mark(p.rs, p.rt); } });
+      steps.push({ desc:'Execute: ALU adds them', run(){ aluGl.material.opacity = .95; } });
+      steps.push({ desc:`Write-back: result → ${p.rd}`, run(){ VM.reg[p.rd] = VM.reg[p.rs] + VM.reg[p.rt]; mark(p.rd); aluGl.material.opacity = 0; } });
+    } else if (p.op === 'STORE'){
+      steps.push({ desc:`Execute: address ${p.addr} → MAR`, run(){ VM.mar = p.addr; mark('MAR'); core.pA.on = true; core.pA.speed = 3; E(busA, 1.6, C.gold); } });
+      steps.push({ desc:`Execute: ${p.rs} → MDR`, run(){ VM.mdr = VM.reg[p.rs]; mark('MDR'); } });
+      steps.push({ desc:`Write: MDR → memory[${p.addr}] (data bus)`, run(){ VM.mem[p.addr] = VM.mdr; core.pD.on = true; core.pD.speed = 3; E(busD, 1.6, C.green); } });
+    } else {
+      steps.push({ desc:'HALT: control unit stops fetching', run(){ off(); } });
+    }
+    steps.push({ desc:'PC ← PC + 1  (advance to next instruction)', run(){ VM.pc += 1; mark('PC'); off(); } });
+  }
+  let lastDesc = '', cycT0 = 0, cycAtT0 = 0;
+  window.__cgdc.cycleRate = () => { const n = performance.now(); const r = (cyc - cycAtT0) / ((n - cycT0) / 1000 || 1); cycT0 = n; cycAtT0 = cyc; return r; };
+  function advance(){ const s = steps[stepIdx]; if (!s) return false; s.run(); lastDesc = s.desc; cyc++; stepIdx++;
+    if (stepIdx >= steps.length){ if (VM.pc < 5){ genSteps(); stepIdx = 0; } else { playing = false; } } return true; }
+  function doStep(dir){
+    if (dir < 0){ if (cyc === 0) return; replayTo(cyc - 1); playing = false; return; }
+    if (VM.pc >= 5 && stepIdx >= steps.length){ playing = false; syncBtns(); return; }
+    if (!advance()){ playing = false; syncBtns(); return; }
+    refresh(VM.mar); panel(); $id('hint').textContent = `Cycle ${cyc} — ${lastDesc}`;
+    syncBtns();
+  }
+  function replayTo(target){
+    vmReset(); cyc = 0; stepIdx = 0; acc = 0; lastTouched.clear(); genSteps();
+    while (cyc < target) advance();
+    offAll(); refresh(VM.mar); panel();
+    $id('hint').textContent = target === 0 ? 'Press Play or Step' : `Cycle ${cyc}`;
+  }
+  function offAll(){ core.pA.on = core.pC.on = core.pD.on = false; E(busA, 0); E(busC, 0); E(busD, 0); aluGl.material.opacity = 0; }
+  function syncBtns(){ const b = $id('c-play'); if (b) b.textContent = playing ? '❚❚ Pause' : '▶ Play'; }
+  updaters.push((dt) => { if (playing){ acc += wallDt() * speed * 2.5 * starvedRate; while (acc > 1 && playing){ acc -= 1; doStep(1); } } });
+
+  function drawCtl(){
+    $id('controls').classList.remove('hide');
+    $id('controls').innerHTML = `<button class="btn primary" id="c-play">▶ Play</button>
+      <button class="btn" id="c-step">Step</button><button class="btn" id="c-back">‹ Back</button><button class="btn" id="c-reset">Reset</button>
+      <div class="speed">Speed <input type="range" id="c-speed" min="0.25" max="4" step="0.25" value="1"><span id="c-spd">1×</span></div>
+      <div class="seg"><button id="c-vn" class="on">Von Neumann</button><button id="c-hv">Harvard</button></div>`;
+    $id('c-play').onclick = () => { if (!playing && VM.pc >= 5 && stepIdx >= steps.length) replayTo(0); playing = !playing; syncBtns(); };
+    $id('c-step').onclick = () => { playing = false; doStep(1); };
+    $id('c-back').onclick = () => { playing = false; doStep(-1); };
+    $id('c-reset').onclick = () => { playing = false; replayTo(0); };
+    $id('c-speed').oninput = e => { speed = +e.target.value; $id('c-spd').textContent = speed + '×'; };
+    $id('c-hv').onclick = () => setArch(true); $id('c-vn').onclick = () => setArch(false);
+  }
+  /* Harvard toggle: data memory becomes a physically separate block with its own bus */
+  let dcell = null, dataBlk = null, busD2 = null, pD2 = null;
+  function setArch(hv){
+    harvard = hv; $id('c-hv').classList.toggle('on', hv); $id('c-vn').classList.toggle('on', !hv);
+    if (hv && !dataBlk){
+      dataBlk = group(0, 0, -5); memG.add(dataBlk);
+      const c = group(0, (15 - 20) * .55, 0); dataBlk.add(c);
+      dcell = box(2.6, .48, 1.6, M.std(0x14202e, {r:.5})); c.add(dcell);
+      const l = addLabel(c, '', 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'}); c.add(l);
+      addLabel(dataBlk, 'DATA MEMORY  (separate chip)', 0, -2.6, 0, {size:12});
+      busD2 = group(); world.add(busD2); busD2.add(box(11, .22, .5, M.std(0x3b4a5c), -1, 1.3, -2.5));
+      addLabel(busD2, 'DATA BUS (separate)', -1, .55, 0, {size:10, bg:'rgba(0,0,0,0)'});
+      pD2 = packetStream(busD2, [[5, 1.3, -2.5], [-6.4, 1.3, -2.5]], {color:C.green, n:10, speed:0, size:.1}); pD2.on = false;
+    }
+    if (dataBlk){ dataBlk.visible = hv; busD2.visible = hv; }
+    const st = playing; playing = false; replayTo(cyc); playing = st; syncBtns();
+    $id('hint').textContent = hv ? 'Harvard mode: instructions and data have separate memories and buses, so fetch and data access can overlap.' : 'Von Neumann mode: one memory and one bus for both instructions and data.';
+  }

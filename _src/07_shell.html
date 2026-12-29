@@ -1,0 +1,82 @@
+
+/* =====================================================================
+   APP SHELL — scenes, tabs, side panel, guided tour, README
+   ===================================================================== */
+const $id = s => document.getElementById(s);
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function sim(){ return '<span class="sim">simulated</span>'; }
+
+function dsPanel(d, intro){
+  const specs = d.specs.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  const src = (d.src || []).map(s => `<li>${s}</li>`).join('');
+  return `<h1>${d.name}</h1><p class="lead">${d.sub}</p>${intro ? `<p>${intro}</p>` : ''}
+    <h2>What it is</h2><p>${d.what}</p><h2>Why it exists</h2><p>${d.why}</p>
+    <h2>Typical specs</h2><div class="kv">${specs}</div>
+    <h2>Where it sits</h2><p>${d.sits}</p>${src ? `<div class="src"><b>Sources</b><ul>${src}</ul></div>` : ''}`;
+}
+function setPanel(html){ $id('panel').innerHTML = html; }
+
+function select(obj){
+  selected = obj; outline(obj);
+  const d = obj.userData.info; if (!d) return;
+  setPanel(dsPanel(d));
+  if (obj.userData.onSelect) obj.userData.onSelect(obj);
+  if (window.innerWidth > 900) frameObject(obj, 2.4, 1.1);
+}
+
+const tour = { active:false, playing:false, i:0, stops:[], timer:null };
+tour.start = (stops) => { tour.stops = stops; tour.i = -1; tour.active = true; tour.playing = true; $id('tourbox').classList.remove('hide'); tour.next(); };
+tour.show = () => {
+  const s = tour.stops[tour.i]; if (!s) return;
+  $id('tourbox').querySelector('.tt').textContent = s.t; $id('tourbox').querySelector('.tx').innerHTML = s.x;
+  $id('tourbox').querySelector('.n').textContent = `${tour.i + 1} / ${tour.stops.length}`;
+  if (s.run) s.run();
+  if (s.obj) frameObject(s.obj, 2.6, 1.6); else if (s.cam) flyTo(new THREE.Vector3(...s.cam[0]), new THREE.Vector3(...s.cam[1]), 1.8);
+  clearTimeout(tour.timer); if (tour.playing) tour.timer = setTimeout(() => { if (tour.i < tour.stops.length - 1) tour.next(); else tour.pause('Tour complete'); }, s.dwell || 6500);
+};
+tour.next = () => { if (tour.i < tour.stops.length - 1){ tour.i++; tour.show(); } };
+tour.prev = () => { if (tour.i > 0){ tour.i--; tour.show(); } };
+tour.pause = (msg) => { tour.playing = false; clearTimeout(tour.timer); $id('tourbox').querySelector('.n').textContent = msg || 'Paused — free roam'; };
+tour.end = () => { tour.active = false; tour.playing = false; clearTimeout(tour.timer); $id('tourbox').classList.add('hide'); };
+$id('tour-prev').onclick = () => { tour.playing = false; tour.prev(); };
+$id('tour-next').onclick = () => { tour.playing = false; tour.next(); };
+$id('tour-next').dblclick = () => { tour.playing = true; tour.show(); };
+
+function showScene(id){
+  const s = scenes.find(x => x.id === id); if (!s) return;
+  current = s; tour.end();
+  ['state-panel','clockbox','bottleneck','dc-tabs','controls'].forEach(i => $id(i).classList.add('hide'));
+  $id('phase-label').querySelector('.t').textContent = s.phase; $id('phase-label').querySelector('.d').textContent = s.phaseDesc;
+  $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  s.build();
+  setPanel(s.panel());
+}
+function buildTabs(){
+  $id('tabs').innerHTML = scenes.map(s => `<button data-id="${s.id}">${esc(s.label)}</button>`).join('');
+  $id('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showScene(b.dataset.id); });
+}
+$id('mpanel').onclick = () => $id('panel').classList.toggle('closed');
+
+function readme(){
+  setPanel(`<h1>README & guided tour</h1>
+  <p class="lead">An interactive 3D explanation of a computer, from the motherboard to the data center that answers an LLM prompt.</p>
+  <h2>How to use it</h2><ul>
+  <li><b>Move:</b> drag to orbit, scroll or pinch to zoom, right-drag (two-finger drag) to pan.</li>
+  <li><b>Inspect:</b> hover any part for its name; click it for a data sheet with real, sourced specs.</li>
+  <li><b>Scenes:</b> the tabs above switch between the machine, the von Neumann cycle, and the data center.</li>
+  <li><b>Guided tour:</b> the camera flies stop by stop with narration. It pauses the moment you drag the view, so you can free-roam and then press Next to carry on.</li></ul>
+  <h2>What is real and what is simulated</h2>
+  <p>Every hardware number is a published specification with a named source listed at the bottom of its panel. Anything the app computes itself — clock timing, memory traffic, the bottleneck meter, inference and training flows — is tagged ${sim()}.</p>
+  <h2>Guided tour</h2>
+  <button class="big-btn" id="rm-tour">Start the guided tour</button>
+  <h2>Accuracy notes</h2><ul>
+  <li>The CPU model in the von Neumann scene is a simplified teaching machine, not any real processor. The concepts (program counter, instruction register, decode, ALU, write-back) follow real designs.</li>
+  <li>Physical proportions are exaggerated for legibility, not to scale.</li>
+  <li>Data center power and cooling figures are vendor-published values for NVIDIA GB200 NVL72; your facility will differ.</li></ul>
+  <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · No build step · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
+  $id('rm-tour').onclick = () => startTour();
+}
+function startTour(){ showScene('machine'); setTimeout(() => current.tour && current.tour(), 400); }
+
+function kvCss(){ return ''; }

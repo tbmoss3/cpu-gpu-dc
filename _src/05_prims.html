@@ -1,0 +1,44 @@
+
+/* =====================================================================
+   PRIMITIVES — small helpers for building parts
+   ===================================================================== */
+const M = {
+  std: (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:o.r ?? .55, metalness:o.m ?? .2, ...o.x}),
+  metal: (c) => new THREE.MeshStandardMaterial({color:c, roughness:.35, metalness:.85}),
+  glow: (c, o={}) => new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:o.i ?? .9, roughness:.4, metalness:.1}),
+  glass: (c, o={}) => new THREE.MeshStandardMaterial({color:c, transparent:true, opacity:o.o ?? .35, roughness:.15, metalness:.1}),
+};
+function box(w, h, d, mat, x=0, y=0, z=0){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; }
+function cyl(rt, rb, h, mat, x=0, y=0, z=0, seg=24){ const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); return m; }
+function plane(w, h, mat, x=0, y=0, z=0){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); return m; }
+function addLabel(parent, text, x, y, z, opts){ const s = makeLabel(text, opts); s.position.set(x, y, z); parent.add(s); return s; }
+function group(x=0, y=0, z=0){ const g = new THREE.Group(); g.position.set(x, y, z); return g; }
+
+/* animated packet stream along a curve of points */
+function packetStream(parent, pts, {color=C.green, n=14, speed=1.2, size=.14, loop=true} = {}){
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  const geo = new THREE.SphereGeometry(size, 8, 8); const mat = M.glow(color, {i:1.4});
+  const inst = new THREE.InstancedMesh(geo, mat, n); inst.frustumCulled = false; parent.add(inst);
+  const off = Array.from({length:n}, (_, i) => i / n); const d = new THREE.Object3D();
+  const api = { on:true, speed, set color(c){ mat.color.set(c); mat.emissive.set(c); } };
+  updaters.push((dt) => { if (!api.on) { inst.visible = false; return; } inst.visible = true;
+    for (let i = 0; i < n; i++){ off[i] = (off[i] + dt * speed * 0.25) % 1; const p = curve.getPointAt(loop ? off[i] : Math.min(off[i], 1)); d.position.copy(p); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }
+    inst.instanceMatrix.needsUpdate = true; });
+  return api;
+}
+/* a straight glowing "wire" */
+function wire(parent, a, b, color=C.grey, r=.03){
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b); const L = A.distanceTo(B);
+  const m = cyl(r, r, L, M.std(color, {r:.5, m:.5}), 0, 0, 0, 8);
+  m.position.copy(A).lerp(B, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), B.clone().sub(A).normalize()); parent.add(m); return m;
+}
+/* pulsing emissive helper */
+function pulse(mesh, base=.2, peak=1.6, hz=1){ updaters.push((dt, t) => { const k = (Math.sin(t * hz * Math.PI * 2) + 1) / 2; mesh.material.emissiveIntensity = base + (peak - base) * k; }); }
+
+/* fan: spins */
+function fan(parent, r, x, y, z, {color=C.grey, rpm=18, axis='z'} = {}){
+  const g = group(x, y, z); const hub = cyl(r*.22, r*.22, r*.3, M.metal(C.silver), 0, 0, 0); if (axis==='z') hub.rotation.x = Math.PI/2; g.add(hub);
+  for (let i = 0; i < 7; i++){ const b = box(r*1.5, r*.42, r*.06, M.std(color, {r:.6}), 0, 0, 0); b.rotation.z = i / 7 * Math.PI * 2; b.rotation.x = .5; g.add(b); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r*.06, 8, 32), M.metal(C.dark)); if (axis==='z') ring.rotation.x = 0; g.add(ring);
+  updaters.push((dt) => { g.rotation.z += dt * rpm; }); parent.add(g); return g;
+}

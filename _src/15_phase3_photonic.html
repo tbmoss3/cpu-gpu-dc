@@ -1,0 +1,46 @@
+
+/* ---------- photonic: light between chiplets, and a light-based multiply ---------- */
+function buildPhotonic(){
+  const root = p3stage('Photonic: light carries the data');
+  const chips = [-9, -3, 3, 9].map((x, i) => p3part(root, `Chiplet ${i + 1}`, 'a compute die', 'A small processor die that sends and receives data as pulses of light.', 'Light can carry many signals at once through one waveguide, each on its own colour, and adds far less heat than a copper wire.', [['Links in this scene', 'optical waveguides']], 'In a package, connected by optical waveguides.', x, .9, 0, 3.2, 1.2, 3.2, C.silicon));
+  const colors = [C.red, C.green, C.blue];
+  for (let i = 0; i < 3; i++){
+    const a = chips[i].position, b = chips[i + 1].position;
+    for (let k = 0; k < 3; k++)
+      packetStream(root, [[a.x + 1.6, .62 + k * .22, 0], [b.x - 1.6, .62 + k * .22, 0]], {color:colors[k], n:5, speed:1.6 + k * .4, size:.07, loop:true});
+    root.add(cyl(.04, .04, 2.8, M.glass(C.blue, {o:.3}), (a.x + b.x) / 2, .75, 0, 8).rotateZ(Math.PI / 2));
+  }
+  /* a matrix multiply done with light: a lit row and a lit column meet in a cell */
+  const grid9 = group(0, .3, 6.5); root.add(grid9);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++)
+    grid9.add(box(.9, .12, .9, M.glow(C.teal, {i:.15}), (c - 1.5) * 1.1, 0, (r - 1.5) * 1.1));
+  addLabel(root, 'A matrix multiply: light from a row and a column meet in each cell', 0, 1.5, 6.5, {size:12});
+  register(grid9, { name:'Optical matrix multiply', sub:'a mesh of cells', what:'Light encoding one matrix enters from the side, light encoding another from above. Each cell holds their product.', why:'A core operation of neural networks is multiplying two tables of numbers. Photonics can do many of those products at once.', specs:[['Cells in this scene', '16 <span class="sim">simulated</span>']], sits:'Inside a photonic accelerator package.' });
+  const cells = grid9.children.slice();
+  updaters.push((dt, t) => {
+    const k = Math.floor(t * 2) % 4;
+    cells.forEach((cell, i) => { cell.material.emissiveIntensity = ((i / 4) | 0) === k || i % 4 === k ? 1.4 : .15; });
+  });
+  framePoints([new THREE.Vector3(-12, 0, -3), new THREE.Vector3(12, 2, 8)], 1.6, 1.3);
+  return { chips, grid9 };
+}
+addScene({ id:'photonic', label:'Photonic', phase:'Phase 3 · Photonic computing', phaseDesc:'light carries the data',
+  build: buildPhotonic,
+  panel(){ return `<h1>Photonic computing</h1><p class="lead">moving data as light instead of electrons</p>
+    <p>The lanes and the matrix cells in this scene are ${sim()}.</p>
+    ${p3badge('photonic')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.photonic}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Light between chips.</b> Optical waveguides carry many signals at once through one path, each on its own colour, with far less heat than copper.</li>
+    <li><b>Light inside the compute.</b> Light passing through a programmable material can be made to add and multiply the values it carries.</li>
+    <li><b>Matrix multiply in one pass.</b> Neural networks spend most of their time multiplying tables of numbers. Photonics can do that with light in parallel.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Lightmatter Envise</b>: a photonic accelerator for inference.</li>
+    <li><b>Lightmatter Passage</b>: a chip-to-chip optical interconnect.</li></ul>
+    <h2>Where it stands</h2><p>Photonics is used today mainly to move data between processors and racks. Using light to compute is still early. A major constraint is converting between electrons and photons at each end.</p>
+    ${p3src(['lightmatter', 'lightmatterPassage'])}`; },
+  tour(){ tour.start([
+    { t:'Light links', x:'Chiplets talk with pulses of light. Each colour is a separate signal sharing one guide.', cam:[[0, 12, 12], [0, 0, 0]] },
+    { t:'No heat in the wire', x:'Copper links heat up as they carry more data. Glass does not resist light in the same way.', cam:[[9, 5, 8], [3, .9, 0]] },
+    { t:'Matrix multiply', x:'Neural networks multiply tables of numbers. A photonic device does many of those products at once, with light.', cam:[[0, 6, 14], [0, .3, 6.5]] },
+  ]); } });

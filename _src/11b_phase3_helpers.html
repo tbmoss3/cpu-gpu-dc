@@ -1,0 +1,19 @@
+
+/* ---------- shared helpers for the Phase 3 scenes ---------- */
+function p3stage(title){
+  /* the title is shown by the top bar, not drawn into the world */
+  clearWorld(); grid.visible = true;
+  const root = group(); world.add(root);
+  root.add(box(34, .12, 22, M.std(0x11161c, {r:.9}), 0, -.06, 0));
+  return root;
+}
+function p3badge(k){ const m = P3MAT[k]; return `<div class="kv"><div><span>Maturity</span><b>${m[0]}</b></div><div><span>Basis</span><b>${m[1]}</b></div></div>`; }
+function p3src(keys){ return `<div class="src"><b>Sources</b><ul>${keys.map(k => `<li>${P3SRC[k] || 'source missing'}</li>`).join('')}</ul></div>`; }
+/* a labelled block that can be clicked for a data sheet */
+function p3part(root, name, sub, what, why, specs, sits, x, y, z, w, h, d, color){
+  const g = group(x, y, z); root.add(g);
+  const b = box(w, h, d, M.std(color, {r:.5, m:.3})); g.add(b);
+  addLabel(g, name, 0, h / 2 + .45, 0, {size:12});
+  register(g, { name, sub, what, why, specs, sits, src: [] });
+  return g;
+}

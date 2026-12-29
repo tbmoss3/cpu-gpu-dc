@@ -137,7 +137,7 @@ function clearWorld(){
   world = new THREE.Group(); scene.add(world);
   pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; outline(null); tip.classList.remove('on');
 }
-function tick(dt, t){ for (const f of updaters) f(dt, t); }
+function tick(dt, t){ for (const f of updaters) f(dt, t); if (current && current.refresh) current.refresh(); }
 
 /* ---------- render loop ---------- */
 const clock = new THREE.Clock();

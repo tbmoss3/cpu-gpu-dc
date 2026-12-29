@@ -1,0 +1,29 @@
+
+addScene({ id:'quantum', label:'Quantum', phase:'Phase 3 · Quantum computing', phaseDesc:'probabilities, not certainties',
+  build: buildQuantum,
+  panel(){ return `<h1>Quantum computing</h1><p class="lead">a different kind of machine for a narrow set of problems</p>
+    <p>The circuit animation is ${sim()}. The probabilities come from the standard quantum rules.</p>
+    ${p3badge('quantum')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.quantum}</p>
+    <h2>How it works</h2>
+    <div class="q-live"><b>Now: </b><span id="q-step">${QSTEP[0].s}</span></div>
+    <ol id="q-steps">
+      <li class="on">Start: both qubits are 0.</li>
+      <li><b>Superposition.</b> A Hadamard gate puts qubit 0 into an equal mixture of 0 and 1.</li>
+      <li><b>Entanglement.</b> A CNOT gate flips qubit 1 only when qubit 0 is 1. The two qubits are now linked: a Bell state.</li>
+      <li><b>Interference, then measurement.</b> Useful algorithms make wrong answers cancel out. Measuring collapses each qubit to 0 or 1.</li>
+    </ol>
+    <p>The bars show the outcome: only 00 or 11, each about half the time over many runs. One run gives one answer.</p>
+    <h2>What it does not speed up</h2><p>Quantum computers are not faster general-purpose computers. They will not make spreadsheets, databases, websites or ordinary programs run faster. Known speed-ups are for specific problems, such as factoring and simulating molecules. They do not fix the von Neumann bottleneck.</p>
+    <h2>The honest limits</h2><p>Qubits are fragile: heat and stray fields destroy their quantum state (decoherence) and cause errors. Google's Willow chip (105 qubits) showed error rates falling as the code grew, a key milestone, but it does not yet run useful work. Scaling to millions of high-quality qubits remains unsolved.</p>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Google Willow</b>: 105 qubits, a research result.</li>
+    <li><b>IBM Condor</b> (1,121 qubits) and <b>IBM Heron</b> (133 qubits).</li></ul>
+    ${p3src(['willow', 'ibmq'])}`; },
+  tour(){ tour.start([
+    { t:'The circuit', x:'A quantum program is a sequence of gates. Here: a Hadamard gate, then a CNOT, then a measurement.', cam:[[0, 8, 8], [0, 1.5, -3]] },
+    { t:'Superposition', x:'The Hadamard gate leaves qubit 0 half 0 and half 1. Until measured, it is a probability, not a value.', cam:[[-4, 4, 3], [-4, 1.6, -3]] },
+    { t:'Entanglement', x:'The CNOT links the qubits. Measure one and you instantly know the other, whichever order you measure in.', cam:[[0, 4, 3], [0, 1, -3]] },
+    { t:'The Bloch sphere', x:'A qubit can be drawn as an arrow. North is 0, south is 1. Where it leans is the more likely result.', cam:[[12, 5, 8], [7.5, 2.4, 2.5]] },
+    { t:'Measurement', x:'The bars show outcomes. Only 00 and 11 appear, each about half the time over many runs.', cam:[[0, 7, 12], [0, 1, 4]] },
+  ]); } });

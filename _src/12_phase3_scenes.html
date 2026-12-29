@@ -1,0 +1,118 @@
+
+/* ---------- neuromorphic: spiking neurons joined by synapses ---------- */
+function buildNeuromorphic(){
+  const root = p3stage('Neuromorphic: neurons fire only when they must');
+  const N = 7, cells = [];
+  for (let i = 0; i < N * N; i++){
+    const x = (i % N - 3) * 2.2, z = (Math.floor(i / N) - 3) * 2.2;
+    const n = group(x, 0, z); root.add(n);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 16), M.glow(C.teal, {i:.35})); body.position.y = .8; n.add(body);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .025, 8, 24), M.std(C.grey)); ring.position.y = .8; ring.rotation.x = Math.PI / 2; n.add(ring);
+    addLabel(n, 'Neuron', 0, 1.5, 0, {size:11});
+    register(n, { name:'Neuron', sub:'a spiking node', what:'A unit that collects incoming spikes and, when they push it over a threshold, emits one brief pulse.', why:'It does work only when a spike arrives. A conventional processor switches on every clock cycle whether or not there is anything to compute.', specs:[['Neurons in Hala Point', '1.15 billion <span class="sim">Intel, published</span>'], ['Neurons in this scene', `${N * N} ${sim()}`]], sits:'On the chip, wired to the synapses beside it.' });
+    cells.push({ g:n, body, ring, phase: Math.random() * 6.28, rate: .6 + Math.random() * .9 });
+  }
+  const links = [];
+  for (let i = 0; i < N * N; i++){
+    const c = (i % N - 3) * 2.2, r = (Math.floor(i / N) - 3) * 2.2;
+    if (i % N !== N - 1) links.push([i, i + 1, c + 1.1, r, false]);
+    if (i < N * (N - 1)) links.push([i, i + N, c, r + 1.1, true]);
+  }
+  for (const [, , x, z, vert] of links){
+    const m = cyl(.018, .018, 2.2, M.std(vert ? C.violet : C.blue, {r:.4, m:.6}), x, .8, z, 6);
+    m.rotation.set(vert ? Math.PI / 2 : 0, 0, vert ? 0 : Math.PI / 2); root.add(m);
+  }
+  /* spikes travel along synapses: one fixed pool, no per-frame allocation */
+  const spikes = [], POOL = 26;
+  for (let i = 0; i < POOL; i++){
+    const p = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 8), M.glow(C.warn, {i:1.5})); p.visible = false; root.add(p); spikes.push({ m:p, on:false, k:0, a:null, b:null });
+  }
+  let spawn = 0;
+  updaters.push((dt, t) => {
+    cells.forEach((c, i) => {
+      c.phase += dt * c.rate * 6.28;
+      const f = Math.max(0, Math.sin(c.phase) - .93) * 14;
+      c.body.material.emissiveIntensity = .35 + f; c.ring.scale.setScalar(1 + f * .25);
+      c.on = f > .5;
+    });
+    spawn += dt * 9;
+    while (spawn > 1 && links.length){
+      spawn -= 1;
+      const L = links[(Math.random() * links.length) | 0];
+      if (!cells[L[0]].on) continue;
+      const s = spikes.find(s => !s.on); if (!s) continue;
+      s.on = true; s.k = 0; s.a = cells[L[0]].g.position; s.b = cells[L[1]].g.position;
+      s.m.visible = true; s.m.position.set(s.a.x, .8, s.a.z);
+    }
+    for (const s of spikes) if (s.on){
+      s.k += dt * 4;
+      if (s.k >= 1){ s.on = false; s.m.visible = false; continue; }
+      s.m.position.set(s.a.x + (s.b.x - s.a.x) * s.k, .8, s.a.z + (s.b.z - s.a.z) * s.k);
+    }
+  });
+  framePoints([new THREE.Vector3(-7, 0, -7), new THREE.Vector3(7, 1.6, 7)], 1.6, 1.3);
+  return { cells, spikes };
+}
+addScene({ id:'neuromorphic', label:'Neuromorphic', phase:'Phase 3 · Neuromorphic computing', phaseDesc:'neurons that fire only when they must',
+  build: buildNeuromorphic,
+  panel(){ return `<h1>Neuromorphic computing</h1><p class="lead">brain-style computing: event-driven, sparse, memory beside the compute</p>
+    <p>Neuron timing and spike traffic in this scene are ${sim()}.</p>
+    ${p3badge('neuromorphic')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.neuromorphic}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Spikes, not clocks.</b> A neuron waits until incoming spikes push it over a threshold, then emits one spike of its own. Between spikes it does nothing.</li>
+    <li><b>Memory sits with the compute.</b> The strength of each connection is the network's memory and is held where the signal passes, so nothing has to be fetched.</li>
+    <li><b>Events carry the data.</b> Input that changes only occasionally (a pixel that changed, a sound onset) costs almost nothing to process.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Intel Loihi 2</b>, the processor inside the Hala Point system: 1,152 chips, 1.15 billion neurons, 128 billion synapses, 2,600 W maximum.</li>
+    <li><b>IBM NorthPole</b>: a digital research chip for inference with 256 cores and 224 MB of memory on the chip.</li></ol>
+    <h2>What it is good and bad at</h2><p>Its strengths are sparse, event-driven workloads such as always-on sensing and robotics. It is not a general replacement for a CPU: the software tooling is still research-grade.</p>
+    ${p3src(['hala', 'northpole'])}`; },
+  tour(){ tour.start([
+    { t:'Neurons', x:'Each sphere is a neuron. It fires only when its input crosses a threshold, and stays idle the rest of the time.', obj: current.cells[24].g },
+    { t:'Synapses', x:'The rods are synapses. Their strength is the network\'s memory, stored exactly where the signal passes.', cam:[[9, 9, 12], [0, 1, 0]] },
+    { t:'Event-driven', x:'Amber pulses are spikes. Work happens only when one travels. A conventional CPU burns power on every clock cycle.', cam:[[0, 12, 14], [0, 0, 0]] },
+  ]); } });
+
+/* ---------- processing in memory ---------- */
+function buildPim(){
+  const root = p3stage('Processing in memory: compute where the data lives');
+  const banks = [], units = [];
+  for (let b = 0; b < 3; b++){
+    const bank = group(-8 + b * 8, 0, 0); root.add(bank);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++)
+      bank.add(box(.5, .5, .5, M.std(0x1d6b3a, {r:.5}), (c - 4.5) * .7, .45, (r - 1.5) * .7));
+    addLabel(bank, b === 1 ? 'Memory bank with compute units' : 'Memory bank', 0, 2.3, 0, {size:12});
+    register(bank, { name:'Memory bank with compute units', sub:'PIM', what:'A block of memory cells with small arithmetic units placed beside them.', why:'The units add and multiply values that are already inside the bank, so the data never crosses a bus.', specs:[['Compared with', 'a processor that must fetch every value']], sits:'Inside the memory chip.' });
+    banks.push(bank);
+    for (let u = 0; u < 2; u++){
+      const unit = box(1.1, .35, 1.1, M.glow(C.teal, {i:.8}), -8 + b * 8 + (u ? 1.6 : -1.6), .45, 2.4); root.add(unit); units.push(unit);
+    }
+  }
+  p3part(root, 'Processor', 'a conventional CPU', 'The unit that does arithmetic in a conventional computer.', 'It is fast, but every value must first be carried to it across a bus.', [['Role', 'fetch, compute, write back']], 'Far from the memory, across a bus.', 10, .8, 5, 2.4, 1.2, 2.4, C.silicon);
+  const normal = packetStream(root, [[-8, .45, 0], [0, 2.6, 3], [10, .8, 5]], {color:C.warn, n:14, speed:1.4, size:.09, loop:true});
+  const back = packetStream(root, [[10, .8, 4.2], [0, 2.2, -3], [-8, .45, -.3]], {color:C.grey, n:10, speed:1.4, size:.08, loop:true});
+  const pimFlow = packetStream(root, [[-9.6, .45, 2.4], [-6.4, .45, 2.4]], {color:C.green, n:8, speed:1.2, size:.08, loop:true});
+  framePoints([new THREE.Vector3(-13, 0, -2), new THREE.Vector3(13, 1.4, 6.2)], 1.6, 1.3);
+  return { banks, units, normal, back, pimFlow };
+}
+addScene({ id:'pim', label:'In-memory compute', phase:'Phase 3 · Processing in memory', phaseDesc:'the arithmetic happens inside the memory chip',
+  build: buildPim,
+  panel(){ return `<h1>Processing in memory</h1><p class="lead">move the compute, not the data</p>
+    <p>The memory banks and moving packets in this scene are ${sim()}.</p>
+    ${p3badge('pim')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.pim}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Fetch less.</b> In a conventional computer every value is loaded, used once and stored again across a bus.</li>
+    <li><b>Put small arithmetic units inside the memory chip.</b> They work on values that are already there.</li>
+    <li><b>Send out only the answer.</b> With many memory banks acting in parallel, the bus carries a result instead of raw data.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Samsung HBM-PIM (Aquabolt-XL)</b>: a compute unit inside each bank of high-bandwidth memory. Samsung reports over twice the system performance and over 70% lower energy.</li>
+    <li><b>SK hynix GDDR6-AiM</b> and its AiMX card: a sample chip with compute inside the memory.</li></ol>
+    <h2>Where it stands</h2><p>Strong for simple, repeated arithmetic on large data. It does not replace the processor: anything complex still runs on a CPU or GPU.</p>
+    ${p3src(['hbmPim', 'skaim'])}`; },
+  tour(){ tour.start([
+    { t:'The old path', x:'Amber packets are values leaving memory for a distant processor. Each one crosses a bus twice: once going, once coming back.', cam:[[0, 12, 14], [0, 0, 0]] },
+    { t:'The PIM path', x:'Teal blocks are compute units beside the memory cells. Green pulses are work done on the spot, with no trip across a bus.', cam:[[-8, 5, 8], [-8, 0, 0]] },
+    { t:'Only the answer', x:'A memory chip like this still hands the processor a result. It just does far less carrying.', cam:[[10, 6, 10], [0, 0, 0]] },
+  ]); } });

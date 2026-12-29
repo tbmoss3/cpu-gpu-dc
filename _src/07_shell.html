@@ -49,11 +49,13 @@ function showScene(id){
   $id('phase-label').querySelector('.t').textContent = s.phase; $id('phase-label').querySelector('.d').textContent = s.phaseDesc;
   $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  /* on narrow screens the tab row scrolls sideways; bring the chosen tab into view */
+  const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
   s.build();
   setPanel(s.panel());
 }
 function buildTabs(){
-  $id('tabs').innerHTML = scenes.map(s => `<button data-id="${s.id}">${esc(s.label)}</button>`).join('');
+  $id('tabs').innerHTML = scenes.map(s => `<button class="tab" data-id="${s.id}">${esc(s.label)}</button>`).join('');
   $id('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showScene(b.dataset.id); });
 }
 $id('mpanel').onclick = () => $id('panel').classList.toggle('closed');
@@ -68,6 +70,16 @@ function readme(){
   <li><b>Guided tour:</b> the camera flies stop by stop with narration. It pauses the moment you drag the view, so you can free-roam and then press Next to carry on.</li></ul>
   <h2>What is real and what is simulated</h2>
   <p>Every hardware number is a published specification with a named source listed at the bottom of its panel. Anything the app computes itself — clock timing, memory traffic, the bottleneck meter, inference and training flows — is tagged ${sim()}.</p>
+  <h2>Phase 3: beyond the von Neumann computer</h2>
+  <p>Six scenes, one per approach, plus a comparison table. Each scene states which limit of the ordinary computer it addresses, how it works, real implementations, and how mature it is.</p>
+  <ul>
+  <li><b>Neuromorphic:</b> Intel Loihi 2 (the Hala Point system) and IBM NorthPole. Research prototypes.</li>
+  <li><b>Processing in memory:</b> Samsung HBM-PIM and SK hynix GDDR6-AiM. Samples and prototype cards.</li>
+  <li><b>Quantum:</b> Google Willow and IBM Condor. No fault-tolerant machine exists yet.</li>
+  <li><b>Photonic:</b> Lightmatter Envise and Passage. The interconnect is an early product.</li>
+  <li><b>Reversible and thermodynamic:</b> Landauer's limit. Research; chips today are far above it.</li>
+  <li><b>Analog and bio-inspired:</b> Mythic M1. Samples are available.</li></ul>
+  <p>The animations in these scenes are illustrative and are tagged ${sim()}. The comparison table shows a number only where the maker published one. Most cells say "not published" because no comparable figure exists.</p>
   <h2>Guided tour</h2>
   <button class="big-btn" id="rm-tour">Start the guided tour</button>
   <h2>Accuracy notes</h2><ul>

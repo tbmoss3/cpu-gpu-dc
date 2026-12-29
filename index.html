@@ -17,13 +17,14 @@ body{background:var(--bg);color:var(--ink);font:400 var(--fs)/1.55 ui-sans-serif
 a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 canvas{display:block}
-#app{position:fixed;inset:0;display:grid;grid-template-rows:56px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 410px;grid-template-areas:"top top" "view panel"}
-#top{grid-area:top;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel);z-index:20;position:relative}
-#top .brand{font-weight:700;letter-spacing:.02em;white-space:nowrap;font-size:17px}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:minmax(56px,auto) minmax(0,1fr);grid-template-columns:minmax(0,1fr) 410px;grid-template-areas:"top top" "view panel"}
+#top{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:56px;padding:6px 18px;border-bottom:1px solid var(--line);background:var(--panel);z-index:20;position:relative;width:100%;max-width:100vw;min-width:0;overflow:hidden}
+#top .brand{font-weight:700;letter-spacing:.02em;white-space:nowrap;font-size:17px;flex:0 0 auto}
 #top .brand small{color:var(--muted);font-weight:500;margin-left:8px;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase}
-#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+#tabs{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 100%;min-width:0;align-items:center;justify-content:center}
 #tabs::-webkit-scrollbar{display:none}
-.tab{padding:8px 14px;border-radius:8px;color:var(--muted);white-space:nowrap;font-weight:600;font-size:14px;border:1px solid transparent}
+@media (max-width:980px){#tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;justify-content:flex-start}}
+.tab{flex:0 0 auto;padding:8px 14px;border-radius:8px;color:var(--muted);white-space:nowrap;font-weight:600;font-size:14px;border:1px solid transparent}
 .tab:hover{color:var(--ink);background:var(--panel2)}
 .tab.active{color:var(--ink);background:var(--panel2);border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
 #view{grid-area:view;position:relative;min-width:0;min-height:0;background:radial-gradient(1200px 700px at 50% 40%,#0b1018 0%,var(--bg) 70%)}
@@ -93,6 +94,14 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .sim{display:inline-block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border:1px solid rgba(255,180,84,.4);padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
 .src{font-size:12.5px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:10px;line-height:1.6}
 .src a{word-break:break-all}
+.tbl{overflow-x:auto;margin:10px 0}
+.tbl table{border-collapse:collapse;width:100%;font-size:13px}
+.tbl th,.tbl td{padding:7px 9px;border-bottom:1px solid #1a212b;text-align:left;vertical-align:top;line-height:1.45}
+.tbl th{color:var(--muted);font-weight:600;white-space:normal}
+.tbl td:nth-child(n+2){min-width:120px}
+.q-live{background:#111a2b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:15px}
+.q-live span{color:var(--accent,#6fb3ff);font-weight:600}
+#q-steps li.on{border-left:3px solid #6fb3ff;background:#111a2b;padding-left:8px}
 .note{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 12px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px;color:#c6cfda}
 .note.w{border-left-color:var(--warn)}
 .nav-list{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -337,7 +346,7 @@ function clearWorld(){
   world = new THREE.Group(); scene.add(world);
   pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; outline(null); tip.classList.remove('on');
 }
-function tick(dt, t){ for (const f of updaters) f(dt, t); }
+function tick(dt, t){ for (const f of updaters) f(dt, t); if (current && current.refresh) current.refresh(); }
 
 /* ---------- render loop ---------- */
 const clock = new THREE.Clock();
@@ -728,11 +737,13 @@ function showScene(id){
   $id('phase-label').querySelector('.t').textContent = s.phase; $id('phase-label').querySelector('.d').textContent = s.phaseDesc;
   $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  /* on narrow screens the tab row scrolls sideways; bring the chosen tab into view */
+  const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
   s.build();
   setPanel(s.panel());
 }
 function buildTabs(){
-  $id('tabs').innerHTML = scenes.map(s => `<button data-id="${s.id}">${esc(s.label)}</button>`).join('');
+  $id('tabs').innerHTML = scenes.map(s => `<button class="tab" data-id="${s.id}">${esc(s.label)}</button>`).join('');
   $id('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showScene(b.dataset.id); });
 }
 $id('mpanel').onclick = () => $id('panel').classList.toggle('closed');
@@ -747,6 +758,16 @@ function readme(){
   <li><b>Guided tour:</b> the camera flies stop by stop with narration. It pauses the moment you drag the view, so you can free-roam and then press Next to carry on.</li></ul>
   <h2>What is real and what is simulated</h2>
   <p>Every hardware number is a published specification with a named source listed at the bottom of its panel. Anything the app computes itself — clock timing, memory traffic, the bottleneck meter, inference and training flows — is tagged ${sim()}.</p>
+  <h2>Phase 3: beyond the von Neumann computer</h2>
+  <p>Six scenes, one per approach, plus a comparison table. Each scene states which limit of the ordinary computer it addresses, how it works, real implementations, and how mature it is.</p>
+  <ul>
+  <li><b>Neuromorphic:</b> Intel Loihi 2 (the Hala Point system) and IBM NorthPole. Research prototypes.</li>
+  <li><b>Processing in memory:</b> Samsung HBM-PIM and SK hynix GDDR6-AiM. Samples and prototype cards.</li>
+  <li><b>Quantum:</b> Google Willow and IBM Condor. No fault-tolerant machine exists yet.</li>
+  <li><b>Photonic:</b> Lightmatter Envise and Passage. The interconnect is an early product.</li>
+  <li><b>Reversible and thermodynamic:</b> Landauer's limit. Research; chips today are far above it.</li>
+  <li><b>Analog and bio-inspired:</b> Mythic M1. Samples are available.</li></ul>
+  <p>The animations in these scenes are illustrative and are tagged ${sim()}. The comparison table shows a number only where the maker published one. Most cells say "not published" because no comparable figure exists.</p>
   <h2>Guided tour</h2>
   <button class="big-btn" id="rm-tour">Start the guided tour</button>
   <h2>Accuracy notes</h2><ul>
@@ -1122,6 +1143,492 @@ addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:
     { t:'One rack, one computer', x:'A GB200 NVL72 rack holds 72 GPUs and 36 CPUs joined by NVLink, so they act as a single accelerator.', obj: current.racks[7] },
     { t:'The network fabric', x:'During training every GPU must exchange gradients with every other GPU each step. Spine-leaf switches carry that traffic.', obj: current.spine, run(){ current.setMode('training'); } },
     { t:'Cooling', x:'At roughly 120 kW per rack, air cannot carry the heat away. Liquid loops move it to a coolant distribution unit.', obj: current.cdus[1], run(){ current.setMode('cooling'); } },
+  ]); } });
+
+/* ===== 11_phase3.html ===== */
+
+/* =====================================================================
+   PHASE 3 — post-classical computing: source list and maturity table.
+   Every figure below is taken from the linked page. Nothing here is a
+   simulated benchmark.
+   ===================================================================== */
+
+/* the two-qubit circuit in the quantum scene, step by step. Probabilities were checked by matrix multiplication. */
+const QSTEP = [
+  { s:'Start: both qubits are 0', a:0, b:0 },
+  { s:'After H on qubit 0: it is half 0, half 1', a:.5, b:0 },
+  { s:'After CNOT: a Bell state, only 00 or 11', a:.5, b:.5 },
+  { s:'Measured: 00 or 11, never 01 or 10', a:.5, b:.5 },
+];
+const P3SRC = {
+  hala: 'Intel Hala Point (Loihi 2) — <a href="https://www.intel.com/content/www/us/en/newsroom/news/intel-builds-worlds-largest-neuromorphic-system.html" target="_blank" rel="noopener">Intel Newsroom, 17 April 2024</a>: 1,152 Loihi 2 processors, 1.15 billion neurons, 128 billion synapses, up to 20 petaops, over 15 TOPS/W (8-bit), 2,600 W maximum, a research prototype deployed at Sandia National Laboratories.',
+  northpole: 'IBM NorthPole — <a href="https://research.ibm.com/blog/northpole-ibm-ai-chip" target="_blank" rel="noopener">IBM Research</a>: 12 nm, 22 billion transistors, 256 cores, 224 MB of on-chip memory, inference only, research prototype.',
+  northpoleLlm: 'IBM NorthPole on a 3-billion-parameter model — <a href="https://research.ibm.com/blog/northpole-llm-inference-results" target="_blank" rel="noopener">IBM Research</a>: the model ran on 16 cards, with 13 TB/s of on-chip memory bandwidth per chip.',
+  skaim: 'SK hynix GDDR6-AiM — <a href="https://news.skhynix.com/sk-hynix-develops-pim-next-generation-ai-accelerator/" target="_blank" rel="noopener">SK hynix newsroom</a>: a sample chip with compute inside the memory; SK hynix reports up to 16× faster processing for certain workloads at 1.25 V.',
+  hbmPim: 'Samsung HBM-PIM (Aquabolt-XL) — <a href="https://news.samsung.com/global/samsung-develops-industrys-first-high-bandwidth-memory-with-ai-processing-power" target="_blank" rel="noopener">Samsung newsroom, 17 February 2021</a>: a compute unit inside each memory bank; Samsung reports over twice the system performance and over 70% lower energy; tested in customer AI accelerators.',
+  skaimx: 'SK hynix AiMX — <a href="https://news.skhynix.com/en/sk-hynix-debuts-first-gddr6-aim-accelerator-card-aimx-for-generative-ai/" target="_blank" rel="noopener">SK hynix newsroom</a>: a prototype accelerator card built from GDDR6-AiM chips.',
+  willow: 'Google Willow — <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11864966/" target="_blank" rel="noopener"><i>Nature</i> 638, 920–926 (2024), "Quantum error correction below the surface code threshold"</a>: a 105-qubit processor; a distance-7 code on 101 qubits with a logical error rate of 0.143% per cycle, and qubit coherence times of 68 µs (T1) and 89 µs (T2).',
+  ibmq: 'IBM Condor and Heron — <a href="https://www.ibm.com/quantum/blog/quantum-roadmap-2033" target="_blank" rel="noopener">IBM Quantum blog</a>: Condor has 1,121 superconducting qubits; Heron has 133 qubits.',
+  lightmatter: 'Lightmatter Envise — <a href="https://lightmatter.co/vision/" target="_blank" rel="noopener">Lightmatter, "Vision"</a>: described by the company as a photonic AI accelerator that performs matrix multiplication using light.',
+  lightmatterPassage: 'Lightmatter Passage M1000 — <a href="https://lightmatter.co/press-release/lightmatter-unveils-passage-m1000-photonic-superchip-worlds-fastest-ai-interconnect/" target="_blank" rel="noopener">Lightmatter press release, 31 March 2025</a>: an optical interconnect chip rated at 114 Tbps total optical bandwidth.',
+  landauer: 'Landauer\'s principle — <a href="https://www.nature.com/articles/nature10872" target="_blank" rel="noopener"><i>Nature</i> 483, 187–189 (2012), "Experimental verification of Landauer\'s principle linking information and thermodynamics"</a>: erasing one bit costs at least kT ln 2, about 2.9×10⁻²¹ J at room temperature (kT ln 2 at 300 K, calculated). The experiment approached the bound but did not reach it.',
+  mythic: 'Mythic M1 — <a href="https://www.mythic.ai/newsroom/mythic-demonstrates-breakthrough" target="_blank" rel="noopener">Mythic newsroom, 9 December 2026</a>: ran the Qwen 2.5-0.5B language model with 70% of its multiply-accumulate operations in analog, at a context length of 256 tokens. Samples are available.',
+  pcm: 'IBM neuromorphic and analog chips — <a href="https://research.ibm.com/blog/what-is-neuromorphic-or-brain-inspired-computing" target="_blank" rel="noopener">IBM Research, 24 October 2024</a>: analog chips store model weights in phase-change memory. IBM states these devices are limited to inference, because they lack the endurance to be rewritten during training.',
+};
+
+/* Maturity is a judgement from the sources above, not a vendor claim.
+   research  = prototype or sample hardware, not sold as a product
+   commercial = a product you can buy, for a narrow set of workloads
+   scaled    = manufactured in volume for general workloads            */
+const P3MAT = {
+  neuromorphic: ['Research', 'Loihi 2 and NorthPole are research prototypes.'],
+  pim: ['Research', 'GDDR6-AiM and HBM-PIM are samples and prototype cards.'],
+  quantum: ['Research', 'No fault-tolerant machine exists. Superconducting chips have roughly 100 to 1,100 noisy physical qubits.'],
+  photonic: ['Commercial, early', 'Photonic interconnects are a product; photonic general-purpose computing is not.'],
+  thermo: ['Research', 'Landauer\'s limit is a measured physical fact, not a product.'],
+  analog: ['Commercial, narrow', 'Mythic offers M1 samples and targets low-power inference. It has not shown volume deployment.'],
+};
+P3MAT.neuromorphic[1] = 'Loihi 2 (Hala Point) and NorthPole are research prototypes. NorthPole places memory next to compute on the chip, which IBM calls near-memory.';
+
+/* Which von Neumann limit each approach addresses */
+const P3LIMIT = {
+  neuromorphic: 'the memory wall — every operand travels between memory and processor',
+  pim: 'the memory wall — every operand travels between memory and processor',
+  /* quantum does not remove the wall; it changes what one operation can explore. */
+  quantum: 'state space — a classical machine must track possibilities one at a time',
+  photonic: 'the memory wall between chips, and the energy of moving data',
+  thermo: 'heat — every erased bit has a minimum energy cost',
+  analog: 'the memory wall, and the energy of exact digital arithmetic',
+};
+
+/* ===== 11b_phase3_helpers.html ===== */
+
+/* ---------- shared helpers for the Phase 3 scenes ---------- */
+function p3stage(title){
+  /* the title is shown by the top bar, not drawn into the world */
+  clearWorld(); grid.visible = true;
+  const root = group(); world.add(root);
+  root.add(box(34, .12, 22, M.std(0x11161c, {r:.9}), 0, -.06, 0));
+  return root;
+}
+function p3badge(k){ const m = P3MAT[k]; return `<div class="kv"><div><span>Maturity</span><b>${m[0]}</b></div><div><span>Basis</span><b>${m[1]}</b></div></div>`; }
+function p3src(keys){ return `<div class="src"><b>Sources</b><ul>${keys.map(k => `<li>${P3SRC[k] || 'source missing'}</li>`).join('')}</ul></div>`; }
+/* a labelled block that can be clicked for a data sheet */
+function p3part(root, name, sub, what, why, specs, sits, x, y, z, w, h, d, color){
+  const g = group(x, y, z); root.add(g);
+  const b = box(w, h, d, M.std(color, {r:.5, m:.3})); g.add(b);
+  addLabel(g, name, 0, h / 2 + .45, 0, {size:12});
+  register(g, { name, sub, what, why, specs, sits, src: [] });
+  return g;
+}
+
+/* ===== 12_phase3_scenes.html ===== */
+
+/* ---------- neuromorphic: spiking neurons joined by synapses ---------- */
+function buildNeuromorphic(){
+  const root = p3stage('Neuromorphic: neurons fire only when they must');
+  const N = 7, cells = [];
+  for (let i = 0; i < N * N; i++){
+    const x = (i % N - 3) * 2.2, z = (Math.floor(i / N) - 3) * 2.2;
+    const n = group(x, 0, z); root.add(n);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 16), M.glow(C.teal, {i:.35})); body.position.y = .8; n.add(body);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .025, 8, 24), M.std(C.grey)); ring.position.y = .8; ring.rotation.x = Math.PI / 2; n.add(ring);
+    addLabel(n, 'Neuron', 0, 1.5, 0, {size:11});
+    register(n, { name:'Neuron', sub:'a spiking node', what:'A unit that collects incoming spikes and, when they push it over a threshold, emits one brief pulse.', why:'It does work only when a spike arrives. A conventional processor switches on every clock cycle whether or not there is anything to compute.', specs:[['Neurons in Hala Point', '1.15 billion <span class="sim">Intel, published</span>'], ['Neurons in this scene', `${N * N} ${sim()}`]], sits:'On the chip, wired to the synapses beside it.' });
+    cells.push({ g:n, body, ring, phase: Math.random() * 6.28, rate: .6 + Math.random() * .9 });
+  }
+  const links = [];
+  for (let i = 0; i < N * N; i++){
+    const c = (i % N - 3) * 2.2, r = (Math.floor(i / N) - 3) * 2.2;
+    if (i % N !== N - 1) links.push([i, i + 1, c + 1.1, r, false]);
+    if (i < N * (N - 1)) links.push([i, i + N, c, r + 1.1, true]);
+  }
+  for (const [, , x, z, vert] of links){
+    const m = cyl(.018, .018, 2.2, M.std(vert ? C.violet : C.blue, {r:.4, m:.6}), x, .8, z, 6);
+    m.rotation.set(vert ? Math.PI / 2 : 0, 0, vert ? 0 : Math.PI / 2); root.add(m);
+  }
+  /* spikes travel along synapses: one fixed pool, no per-frame allocation */
+  const spikes = [], POOL = 26;
+  for (let i = 0; i < POOL; i++){
+    const p = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 8), M.glow(C.warn, {i:1.5})); p.visible = false; root.add(p); spikes.push({ m:p, on:false, k:0, a:null, b:null });
+  }
+  let spawn = 0;
+  updaters.push((dt, t) => {
+    cells.forEach((c, i) => {
+      c.phase += dt * c.rate * 6.28;
+      const f = Math.max(0, Math.sin(c.phase) - .93) * 14;
+      c.body.material.emissiveIntensity = .35 + f; c.ring.scale.setScalar(1 + f * .25);
+      c.on = f > .5;
+    });
+    spawn += dt * 9;
+    while (spawn > 1 && links.length){
+      spawn -= 1;
+      const L = links[(Math.random() * links.length) | 0];
+      if (!cells[L[0]].on) continue;
+      const s = spikes.find(s => !s.on); if (!s) continue;
+      s.on = true; s.k = 0; s.a = cells[L[0]].g.position; s.b = cells[L[1]].g.position;
+      s.m.visible = true; s.m.position.set(s.a.x, .8, s.a.z);
+    }
+    for (const s of spikes) if (s.on){
+      s.k += dt * 4;
+      if (s.k >= 1){ s.on = false; s.m.visible = false; continue; }
+      s.m.position.set(s.a.x + (s.b.x - s.a.x) * s.k, .8, s.a.z + (s.b.z - s.a.z) * s.k);
+    }
+  });
+  framePoints([new THREE.Vector3(-7, 0, -7), new THREE.Vector3(7, 1.6, 7)], 1.6, 1.3);
+  return { cells, spikes };
+}
+addScene({ id:'neuromorphic', label:'Neuromorphic', phase:'Phase 3 · Neuromorphic computing', phaseDesc:'neurons that fire only when they must',
+  build: buildNeuromorphic,
+  panel(){ return `<h1>Neuromorphic computing</h1><p class="lead">brain-style computing: event-driven, sparse, memory beside the compute</p>
+    <p>Neuron timing and spike traffic in this scene are ${sim()}.</p>
+    ${p3badge('neuromorphic')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.neuromorphic}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Spikes, not clocks.</b> A neuron waits until incoming spikes push it over a threshold, then emits one spike of its own. Between spikes it does nothing.</li>
+    <li><b>Memory sits with the compute.</b> The strength of each connection is the network's memory and is held where the signal passes, so nothing has to be fetched.</li>
+    <li><b>Events carry the data.</b> Input that changes only occasionally (a pixel that changed, a sound onset) costs almost nothing to process.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Intel Loihi 2</b>, the processor inside the Hala Point system: 1,152 chips, 1.15 billion neurons, 128 billion synapses, 2,600 W maximum.</li>
+    <li><b>IBM NorthPole</b>: a digital research chip for inference with 256 cores and 224 MB of memory on the chip.</li></ol>
+    <h2>What it is good and bad at</h2><p>Its strengths are sparse, event-driven workloads such as always-on sensing and robotics. It is not a general replacement for a CPU: the software tooling is still research-grade.</p>
+    ${p3src(['hala', 'northpole'])}`; },
+  tour(){ tour.start([
+    { t:'Neurons', x:'Each sphere is a neuron. It fires only when its input crosses a threshold, and stays idle the rest of the time.', obj: current.cells[24].g },
+    { t:'Synapses', x:'The rods are synapses. Their strength is the network\'s memory, stored exactly where the signal passes.', cam:[[9, 9, 12], [0, 1, 0]] },
+    { t:'Event-driven', x:'Amber pulses are spikes. Work happens only when one travels. A conventional CPU burns power on every clock cycle.', cam:[[0, 12, 14], [0, 0, 0]] },
+  ]); } });
+
+/* ---------- processing in memory ---------- */
+function buildPim(){
+  const root = p3stage('Processing in memory: compute where the data lives');
+  const banks = [], units = [];
+  for (let b = 0; b < 3; b++){
+    const bank = group(-8 + b * 8, 0, 0); root.add(bank);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++)
+      bank.add(box(.5, .5, .5, M.std(0x1d6b3a, {r:.5}), (c - 4.5) * .7, .45, (r - 1.5) * .7));
+    addLabel(bank, b === 1 ? 'Memory bank with compute units' : 'Memory bank', 0, 2.3, 0, {size:12});
+    register(bank, { name:'Memory bank with compute units', sub:'PIM', what:'A block of memory cells with small arithmetic units placed beside them.', why:'The units add and multiply values that are already inside the bank, so the data never crosses a bus.', specs:[['Compared with', 'a processor that must fetch every value']], sits:'Inside the memory chip.' });
+    banks.push(bank);
+    for (let u = 0; u < 2; u++){
+      const unit = box(1.1, .35, 1.1, M.glow(C.teal, {i:.8}), -8 + b * 8 + (u ? 1.6 : -1.6), .45, 2.4); root.add(unit); units.push(unit);
+    }
+  }
+  p3part(root, 'Processor', 'a conventional CPU', 'The unit that does arithmetic in a conventional computer.', 'It is fast, but every value must first be carried to it across a bus.', [['Role', 'fetch, compute, write back']], 'Far from the memory, across a bus.', 10, .8, 5, 2.4, 1.2, 2.4, C.silicon);
+  const normal = packetStream(root, [[-8, .45, 0], [0, 2.6, 3], [10, .8, 5]], {color:C.warn, n:14, speed:1.4, size:.09, loop:true});
+  const back = packetStream(root, [[10, .8, 4.2], [0, 2.2, -3], [-8, .45, -.3]], {color:C.grey, n:10, speed:1.4, size:.08, loop:true});
+  const pimFlow = packetStream(root, [[-9.6, .45, 2.4], [-6.4, .45, 2.4]], {color:C.green, n:8, speed:1.2, size:.08, loop:true});
+  framePoints([new THREE.Vector3(-13, 0, -2), new THREE.Vector3(13, 1.4, 6.2)], 1.6, 1.3);
+  return { banks, units, normal, back, pimFlow };
+}
+addScene({ id:'pim', label:'In-memory compute', phase:'Phase 3 · Processing in memory', phaseDesc:'the arithmetic happens inside the memory chip',
+  build: buildPim,
+  panel(){ return `<h1>Processing in memory</h1><p class="lead">move the compute, not the data</p>
+    <p>The memory banks and moving packets in this scene are ${sim()}.</p>
+    ${p3badge('pim')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.pim}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Fetch less.</b> In a conventional computer every value is loaded, used once and stored again across a bus.</li>
+    <li><b>Put small arithmetic units inside the memory chip.</b> They work on values that are already there.</li>
+    <li><b>Send out only the answer.</b> With many memory banks acting in parallel, the bus carries a result instead of raw data.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Samsung HBM-PIM (Aquabolt-XL)</b>: a compute unit inside each bank of high-bandwidth memory. Samsung reports over twice the system performance and over 70% lower energy.</li>
+    <li><b>SK hynix GDDR6-AiM</b> and its AiMX card: a sample chip with compute inside the memory.</li></ol>
+    <h2>Where it stands</h2><p>Strong for simple, repeated arithmetic on large data. It does not replace the processor: anything complex still runs on a CPU or GPU.</p>
+    ${p3src(['hbmPim', 'skaim'])}`; },
+  tour(){ tour.start([
+    { t:'The old path', x:'Amber packets are values leaving memory for a distant processor. Each one crosses a bus twice: once going, once coming back.', cam:[[0, 12, 14], [0, 0, 0]] },
+    { t:'The PIM path', x:'Teal blocks are compute units beside the memory cells. Green pulses are work done on the spot, with no trip across a bus.', cam:[[-8, 5, 8], [-8, 0, 0]] },
+    { t:'Only the answer', x:'A memory chip like this still hands the processor a result. It just does far less carrying.', cam:[[10, 6, 10], [0, 0, 0]] },
+  ]); } });
+
+/* ===== 13_phase3_quantum.html ===== */
+
+/* ---------- quantum: a two-qubit circuit, a Bloch sphere, and a measured outcome ---------- */
+function buildQuantum(){
+  const root = p3stage('Quantum: probabilities, not certainties');
+  const names = ['Hadamard gate', 'CNOT gate', 'Measurement'];
+  const whats = ['Puts qubit 0 into an equal mixture of 0 and 1.', 'Flips qubit 1 only when qubit 0 is 1. This links the two qubits.', 'Reads out one classical answer.'];
+  const gates = [-4, 0, 4].map((gx, g) => {
+    const gate = box(1.2, 1.2, .22, M.glow(g === 2 ? C.warn : C.blue, {i:.7}), gx, 1.6, -3); root.add(gate);
+    addLabel(root, ['H on qubit 0', 'CNOT', 'Measure'][g], gx, 2.6, -3, {size:12});
+    register(gate, { name:names[g], sub:'a step in the circuit', what:whats[g], why:'Quantum algorithms are built from a small set of steps like these.', specs:[['Steps in this circuit', '3']], sits:'Applied in sequence, left to right.' });
+    return gate;
+  });
+  const wires = [0, 1].map(q => wire(root, [-7, 1.6 - q * 1.3, -3], [6, 1.6 - q * 1.3, -3], C.grey, .03));
+  const blobs = [0, 1].map(q => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.3, 20, 16), M.glow(C.teal, {i:.8})); b.position.set(-7, 1.6 - q * 1.3, -3); root.add(b); return b;
+  });
+  /* Bloch sphere: an arrow whose tilt is the state before measurement */
+  const sphere = group(9.5, 2.6, 3); root.add(sphere);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1.7, 32, 24), M.glass(C.blue, {o:.12})); sphere.add(shell);
+  sphere.add(cyl(.02, .02, 3.8, M.std(C.grey), 0, 0, 0, 8));
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.16, .8, 12), M.glow(C.warn, {i:1})); sphere.add(arrow);
+  addLabel(root, 'Bloch sphere: one qubit as an arrow', 9.5, .5, 3, {size:12});
+  register(shell, { name:'Bloch sphere', sub:'a picture of one qubit', what:'A single qubit is drawn as an arrow from the centre to the surface.', why:'The arrow shows a mixture of 0 and 1. The pole it leans toward is the more likely outcome.', specs:[['North pole', '|0⟩'], ['South pole', '|1⟩']], sits:'Beside the circuit, as a readout of one qubit.' });
+  /* measured outcome: 00 and 11 only, each about half the time */
+  const bell = group(-1, .3, 4.5); root.add(bell);
+  [[-2.4, '00', 1], [-0.6, '11', 1], [1.2, '01', 0], [3, '10', 0]].forEach(([x, label, on]) => {
+    const h = on ? 2.2 : .06;
+    bell.add(box(1.1, h, .5, M.glow(on ? C.green : C.grey, {i:.7}), x, h / 2, 0));
+    addLabel(bell, label, x, h + .4, 0, {size:11});
+  });
+  let acc = 0, step = 0, last = -1;
+  current.stepNo = () => step;
+  updaters.push((dt, t) => {
+    acc += wallDt();
+    if (acc > 3){ acc = 0; step = (step + 1) % QSTEP.length; }
+    if (step !== last){
+      last = step;
+      const el = $id('q-step'); if (el){ el.textContent = QSTEP[step].s; document.querySelectorAll('#q-steps li').forEach((li, i) => li.classList.toggle('on', i === step)); }
+    }
+    blobs.forEach((b, q) => { b.position.x = -7 + ((t * .55 + q * .3) % 1) * 14; });
+    const k = (Math.sin(t * .9) + 1) / 2, tilt = .35 + k * .5;
+    arrow.rotation.z = -tilt; arrow.position.set(Math.sin(tilt) * 1.2, Math.cos(tilt) * 1.2, 0);
+    const on = step === 3;
+    bell.children.forEach((c, i) => { if (c.isMesh) c.material.emissiveIntensity = (i < 2 ? .7 : .2) * (on ? 1 : .4) + .1; });
+  });
+  framePoints([new THREE.Vector3(-8, 0, -4), new THREE.Vector3(10, 5, 5)], 1.6, 1.3);
+  return { gates, blobs, sphere, arrow, bell, wires };
+}
+
+/* ===== 14_phase3_quantum_scene.html ===== */
+
+addScene({ id:'quantum', label:'Quantum', phase:'Phase 3 · Quantum computing', phaseDesc:'probabilities, not certainties',
+  build: buildQuantum,
+  panel(){ return `<h1>Quantum computing</h1><p class="lead">a different kind of machine for a narrow set of problems</p>
+    <p>The circuit animation is ${sim()}. The probabilities come from the standard quantum rules.</p>
+    ${p3badge('quantum')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.quantum}</p>
+    <h2>How it works</h2>
+    <div class="q-live"><b>Now: </b><span id="q-step">${QSTEP[0].s}</span></div>
+    <ol id="q-steps">
+      <li class="on">Start: both qubits are 0.</li>
+      <li><b>Superposition.</b> A Hadamard gate puts qubit 0 into an equal mixture of 0 and 1.</li>
+      <li><b>Entanglement.</b> A CNOT gate flips qubit 1 only when qubit 0 is 1. The two qubits are now linked: a Bell state.</li>
+      <li><b>Interference, then measurement.</b> Useful algorithms make wrong answers cancel out. Measuring collapses each qubit to 0 or 1.</li>
+    </ol>
+    <p>The bars show the outcome: only 00 or 11, each about half the time over many runs. One run gives one answer.</p>
+    <h2>What it does not speed up</h2><p>Quantum computers are not faster general-purpose computers. They will not make spreadsheets, databases, websites or ordinary programs run faster. Known speed-ups are for specific problems, such as factoring and simulating molecules. They do not fix the von Neumann bottleneck.</p>
+    <h2>The honest limits</h2><p>Qubits are fragile: heat and stray fields destroy their quantum state (decoherence) and cause errors. Google's Willow chip (105 qubits) showed error rates falling as the code grew, a key milestone, but it does not yet run useful work. Scaling to millions of high-quality qubits remains unsolved.</p>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Google Willow</b>: 105 qubits, a research result.</li>
+    <li><b>IBM Condor</b> (1,121 qubits) and <b>IBM Heron</b> (133 qubits).</li></ul>
+    ${p3src(['willow', 'ibmq'])}`; },
+  tour(){ tour.start([
+    { t:'The circuit', x:'A quantum program is a sequence of gates. Here: a Hadamard gate, then a CNOT, then a measurement.', cam:[[0, 8, 8], [0, 1.5, -3]] },
+    { t:'Superposition', x:'The Hadamard gate leaves qubit 0 half 0 and half 1. Until measured, it is a probability, not a value.', cam:[[-4, 4, 3], [-4, 1.6, -3]] },
+    { t:'Entanglement', x:'The CNOT links the qubits. Measure one and you instantly know the other, whichever order you measure in.', cam:[[0, 4, 3], [0, 1, -3]] },
+    { t:'The Bloch sphere', x:'A qubit can be drawn as an arrow. North is 0, south is 1. Where it leans is the more likely result.', cam:[[12, 5, 8], [7.5, 2.4, 2.5]] },
+    { t:'Measurement', x:'The bars show outcomes. Only 00 and 11 appear, each about half the time over many runs.', cam:[[0, 7, 12], [0, 1, 4]] },
+  ]); } });
+
+/* ===== 15_phase3_photonic.html ===== */
+
+/* ---------- photonic: light between chiplets, and a light-based multiply ---------- */
+function buildPhotonic(){
+  const root = p3stage('Photonic: light carries the data');
+  const chips = [-9, -3, 3, 9].map((x, i) => p3part(root, `Chiplet ${i + 1}`, 'a compute die', 'A small processor die that sends and receives data as pulses of light.', 'Light can carry many signals at once through one waveguide, each on its own colour, and adds far less heat than a copper wire.', [['Links in this scene', 'optical waveguides']], 'In a package, connected by optical waveguides.', x, .9, 0, 3.2, 1.2, 3.2, C.silicon));
+  const colors = [C.red, C.green, C.blue];
+  for (let i = 0; i < 3; i++){
+    const a = chips[i].position, b = chips[i + 1].position;
+    for (let k = 0; k < 3; k++)
+      packetStream(root, [[a.x + 1.6, .62 + k * .22, 0], [b.x - 1.6, .62 + k * .22, 0]], {color:colors[k], n:5, speed:1.6 + k * .4, size:.07, loop:true});
+    root.add(cyl(.04, .04, 2.8, M.glass(C.blue, {o:.3}), (a.x + b.x) / 2, .75, 0, 8).rotateZ(Math.PI / 2));
+  }
+  /* a matrix multiply done with light: a lit row and a lit column meet in a cell */
+  const grid9 = group(0, .3, 6.5); root.add(grid9);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++)
+    grid9.add(box(.9, .12, .9, M.glow(C.teal, {i:.15}), (c - 1.5) * 1.1, 0, (r - 1.5) * 1.1));
+  addLabel(root, 'A matrix multiply: light from a row and a column meet in each cell', 0, 1.5, 6.5, {size:12});
+  register(grid9, { name:'Optical matrix multiply', sub:'a mesh of cells', what:'Light encoding one matrix enters from the side, light encoding another from above. Each cell holds their product.', why:'A core operation of neural networks is multiplying two tables of numbers. Photonics can do many of those products at once.', specs:[['Cells in this scene', '16 <span class="sim">simulated</span>']], sits:'Inside a photonic accelerator package.' });
+  const cells = grid9.children.slice();
+  updaters.push((dt, t) => {
+    const k = Math.floor(t * 2) % 4;
+    cells.forEach((cell, i) => { cell.material.emissiveIntensity = ((i / 4) | 0) === k || i % 4 === k ? 1.4 : .15; });
+  });
+  framePoints([new THREE.Vector3(-12, 0, -3), new THREE.Vector3(12, 2, 8)], 1.6, 1.3);
+  return { chips, grid9 };
+}
+addScene({ id:'photonic', label:'Photonic', phase:'Phase 3 · Photonic computing', phaseDesc:'light carries the data',
+  build: buildPhotonic,
+  panel(){ return `<h1>Photonic computing</h1><p class="lead">moving data as light instead of electrons</p>
+    <p>The lanes and the matrix cells in this scene are ${sim()}.</p>
+    ${p3badge('photonic')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.photonic}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Light between chips.</b> Optical waveguides carry many signals at once through one path, each on its own colour, with far less heat than copper.</li>
+    <li><b>Light inside the compute.</b> Light passing through a programmable material can be made to add and multiply the values it carries.</li>
+    <li><b>Matrix multiply in one pass.</b> Neural networks spend most of their time multiplying tables of numbers. Photonics can do that with light in parallel.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Lightmatter Envise</b>: a photonic accelerator for inference.</li>
+    <li><b>Lightmatter Passage</b>: a chip-to-chip optical interconnect.</li></ul>
+    <h2>Where it stands</h2><p>Photonics is used today mainly to move data between processors and racks. Using light to compute is still early. A major constraint is converting between electrons and photons at each end.</p>
+    ${p3src(['lightmatter', 'lightmatterPassage'])}`; },
+  tour(){ tour.start([
+    { t:'Light links', x:'Chiplets talk with pulses of light. Each colour is a separate signal sharing one guide.', cam:[[0, 12, 12], [0, 0, 0]] },
+    { t:'No heat in the wire', x:'Copper links heat up as they carry more data. Glass does not resist light in the same way.', cam:[[9, 5, 8], [3, .9, 0]] },
+    { t:'Matrix multiply', x:'Neural networks multiply tables of numbers. A photonic device does many of those products at once, with light.', cam:[[0, 6, 14], [0, .3, 6.5]] },
+  ]); } });
+
+/* ===== 16_phase3_thermo.html ===== */
+
+/* ---------- reversible and thermodynamic: the energy floor ---------- */
+function buildThermo(){
+  const root = p3stage('Reversible and thermodynamic: the energy floor');
+  const bits = [0, 1, 2].map(i => p3part(root, `Bit ${i + 1}`, 'a switch that holds 0 or 1', 'A physical switch that stores one bit.', 'Erasing it when its value is unknown must release heat. A step that can be undone need not.', [['Room-temperature limit', 'kT ln 2 = 2.9 × 10⁻²¹ J <span class="sim">calculated</span>']], 'In the logic of a processor.', -6 + i * 2.6, .8, 0, 1.4, 1.4, 1.4, C.grey));
+  /* a reversible gate: the output still contains the input */
+  const rev = group(5, .8, 0); root.add(rev);
+  rev.add(box(.7, .7, .7, M.glow(C.blue, {i:.8}), -1.6, 0, 0), box(.7, .7, .7, M.glow(C.violet, {i:.8}), -1.6, 0, 1), box(.7, .7, .7, M.glow(C.green, {i:.8}), 1.6, 0, 0), box(.7, .7, .7, M.glow(C.grey, {i:.5}), 1.6, 0, 1));
+  addLabel(rev, 'Reversible gate (a Toffoli gate)', 0, 1.6, 0, {size:12});
+  register(rev, { name:'Reversible gate', sub:'Toffoli gate', what:'A gate whose output still contains its inputs, so the step can be run backwards.', why:'A step that can be undone does not have to throw information away, and in principle does not have to release heat.', specs:[['Inputs', '3 bits'], ['Outputs', '3 bits (reversible)']], sits:'Inside the logic of a hypothetical reversible processor.' });
+  const wall = box(.2, 2.2, 4, M.std(C.red, {r:.6}), 0, 1.1, -2.2); root.add(wall);
+  addLabel(root, 'Erasing a bit releases heat: kT ln 2', 0, 2.4, -2.2, {size:12});
+  let acc = 0, phase = 0;
+  const waste = heatParticles(root, [[0, .4, -1], [0, .4, 1]], 24, {size:.09, speed:.5});
+  updaters.push((dt, t) => {
+    acc += dt;
+    if (acc > 2.4){ acc = 0; phase = (phase + 1) % 3; }
+    waste.visible = phase === 1;
+    bits.forEach(b => b.children[0].material.color.set(phase === 1 ? C.red : 0x8a94a6));
+  });
+  framePoints([new THREE.Vector3(-8, 0, -3), new THREE.Vector3(7, 2.5, 2)], 1.6, 1.3);
+  return { bits, rev, waste, wall };
+}
+addScene({ id:'thermo', label:'Reversible & thermodynamic', phase:'Phase 3 · Reversible and thermodynamic', phaseDesc:'the energy floor of computation',
+  build: buildThermo,
+  panel(){ return `<h1>Reversible and thermodynamic computing</h1><p class="lead">the physics that sets a floor on energy use</p>
+    <p>The bit erasure and heat shown here are ${sim()}.</p>
+    ${p3badge('thermo')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.thermo}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Landauer's limit.</b> Erasing one bit of unknown value must release at least kT ln 2 of heat. At room temperature that is about 2.9 × 10⁻²¹ J.</li>
+    <li><b>Reversible logic.</b> A gate whose output still contains its input does not erase anything, so in principle it costs no energy.</li>
+    <li><b>Recycling energy.</b> If a circuit is switched slowly and its energy is recycled, it can approach the floor.</li></ol>
+    <h2>Where it stands</h2><p>Modern chips use roughly a billion times more energy per bit than Landauer's limit, so the limit is not what limits chips today. The obstacle is practical: reversible designs are slow and hard to build. The limit has been approached in the lab in a 2012 experiment.</p>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Landauer's limit</b>: approached but not reached in a 2012 experiment.</li>
+    <li><b>Adiabatic and reversible logic</b>: laboratory prototypes only.</li></ul>
+    ${p3src(['landauer'])}`; },
+  tour(){ tour.start([
+    { t:'A bit is physical', x:'Every 0 and 1 is a real switch with a physical state. Changing it has a cost set by physics.', cam:[[0, 7, 8], [0, 1, 0]] },
+    { t:'Erasing costs energy', x:'Throwing away an unknown bit must release heat. That heat is the Landauer limit, and it cannot be avoided.', cam:[[4, 4, 5], [0, .8, -2]] },
+    { t:'Reversible gates', x:'A gate that keeps its inputs can be undone, so it does not have to throw information away.', cam:[[9, 5, 6], [5, .8, 0]] },
+  ]); } });
+
+/* ===== 17_phase3_analog.html ===== */
+
+/* ---------- analog and bio-inspired: values as continuous signals ---------- */
+function buildAnalog(){
+  const root = p3stage('Analog and bio-inspired: values as signals, not bits');
+  /* a crossbar: rows and columns, a value stored where they cross */
+  const N = 6, bars = [];
+  const cross = group(-5, 0, 0); root.add(cross);
+  for (let i = 0; i < N; i++){
+    const r = cyl(.05, .05, 6, M.std(C.gold, {r:.4, m:.7}), 0, .9, (i - 2.5) * .9, 8); r.rotation.z = Math.PI / 2; cross.add(r);
+    const c = cyl(.05, .05, 6, M.std(C.silver, {r:.4, m:.7}), (i - 2.5) * .9, .9, 0, 8); c.rotation.x = Math.PI / 2; cross.add(c);
+  }
+  const cells = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++){
+    const cell = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 10), M.glow(C.teal, {i:.2}));
+    cell.position.set((j - 2.5) * .9, .9, (i - 2.5) * .9); cross.add(cell); cells.push(cell);
+  }
+  addLabel(root, 'A crossbar: a value is stored where each row and column meet', -5, 2.6, 0, {size:12});
+  register(cross, { name:'Analog crossbar', sub:'a grid of stored weights', what:'Rows and columns cross. At each crossing a physical property (such as how easily current flows) stands for a number.', why:'Reading one row and one column produces the sum of their products directly, using physics instead of a clocked sequence of instructions.', specs:[['Crossings in this scene', `${N * N}`]], sits:'On an analog compute-in-memory chip.' });
+  /* a waveform: the value is the height of the signal */
+  const wave = group(6, 0, 0); root.add(wave);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(61).fill(0).map((_, i) => new THREE.Vector3((i - 30) * .18, 1 + Math.sin(i / 4) * .5, 0))), new THREE.LineBasicMaterial({color:C.warn}));
+  wave.add(line);
+  addLabel(root, 'A value carried as a signal level', 6, 2.6, 0, {size:12});
+  register(line, { name:'Analog signal', sub:'a continuous value', what:'A number is carried as a voltage, a current or a light level rather than as bits.', why:'One wire then carries a whole range of values, and simple arithmetic happens as the signals add.', specs:[['Precision', 'limited by noise and device variation']], sits:'Between analog compute blocks.' });
+  const pos = line.geometry.attributes.position;
+  updaters.push((dt, t) => {
+    for (let i = 0; i < 61; i++) pos.setY(i, 1 + Math.sin(i / 4 + t * 2) * .5);
+    pos.needsUpdate = true;
+    const k = Math.floor(t * 1.5) % N;
+    cells.forEach((cell, i) => { cell.material.emissiveIntensity = ((i / N) | 0) === k || i % N === k ? 1.3 : .2; });
+  });
+  framePoints([new THREE.Vector3(-9, 0, -3.5), new THREE.Vector3(11, 2.5, 3.5)], 1.6, 1.3);
+  return { cross, line, cells };
+}
+addScene({ id:'analog', label:'Analog & bio-inspired', phase:'Phase 3 · Analog and bio-inspired', phaseDesc:'values as signals, not bits',
+  build: buildAnalog,
+  panel(){ return `<h1>Analog and bio-inspired computing</h1><p class="lead">numbers carried as physical quantities</p>
+    <p>The crossbar and signal in this scene are ${sim()}.</p>
+    ${p3badge('analog')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.analog}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Physics does the arithmetic.</b> Ohm's law multiplies a stored value by an input, and Kirchhoff's law adds the results. One read gives a whole dot product.</li>
+    <li><b>Values are continuous.</b> A number is a voltage, a current or a charge, not a string of bits.</li>
+    <li><b>Bio-inspired designs.</b> Brain-style chips borrow the neuron's idea of many simple units that sum inputs and fire, often in analog.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Mythic M1</b>: an analog compute-in-memory chip, shown running a 0.5-billion-parameter language model.</li>
+    <li><b>IBM NorthPole</b>: a digital chip designed around memory placed beside compute.</li></ul>
+    <h2>Where it stands</h2><p>Analog compute is efficient for matrix multiply at low precision. It is limited by noise, by variation between devices, and by the difficulty of storing exact values, so it suits inference more than training.</p>
+    ${p3src(['mythic', 'pcm'])}`; },
+  tour(){ tour.start([
+    { t:'The crossbar', x:'Rows and columns cross. Where they meet, a physical property stands for a number.', cam:[[-5, 8, 8], [-5, .9, 0]] },
+    { t:'Physics as arithmetic', x:"Applying Ohm's law and Kirchhoff's law to the grid multiplies and adds in one step, with no instructions.", cam:[[-5, 4, 6], [-5, .9, 0]] },
+    { t:'Continuous signals', x:'A signal level can carry a range of values, but noise limits how precise it can be.', cam:[[6, 4, 6], [6, 1, 0]] },
+  ]); } });
+
+/* ===== 18_phase3_dashboard.html ===== */
+
+/* ---------- comparison dashboard ---------- */
+/* [approach, energy per operation, latency, throughput, maturity, basis] */
+const P3CMP = [
+  ['Conventional CPU', 'Not collected here', 'Nanoseconds', 'Not collected here', 'Scaled', 'Every desktop and server.'],
+  ['GPU', 'Not collected here', 'Nanoseconds', 'Not collected here', 'Scaled', 'Every AI data center.'],
+  ['Neuromorphic', 'Over 15 TOPS/W (8-bit) <span class="sim">Intel, published</span>', 'Not published', 'Up to 20 petaops <span class="sim">Intel, published</span>', 'Research', 'Hala Point, 1,152 chips.'],
+  ['Processing in memory', 'Over 70% lower energy <span class="sim">Samsung, published</span>', 'Not published', 'Over 2× system performance <span class="sim">Samsung, published</span>', 'Research', 'HBM-PIM, tested in customer systems.'],
+  ['Quantum', 'Not published', 'Not published', 'Not published', 'Research', 'No fault-tolerant machine exists.'],
+  ['Photonic', 'Not published', 'Not published', '114 Tbps interconnect bandwidth <span class="sim">Lightmatter, published</span>', 'Commercial, early', 'Interconnect is a product; compute is not.'],
+  ['Reversible / thermodynamic', 'kT ln 2 per bit erased = 2.9 × 10⁻²¹ J <span class="sim">calculated</span>', 'Not published', 'Not published', 'Research', 'The floor for erasing a bit.'],
+  ['Analog', 'Not published', 'Not published', 'Not published', 'Samples', 'Mythic M1, samples available.'],
+];
+/* maturity categories and their colours. Height carries no meaning in this scene. */
+const P3CAT = [['Scaled', C.blue], ['Commercial, early', C.teal], ['Samples', C.green], ['Research', C.grey]];
+const P3COLOR = Object.fromEntries(P3CAT);
+function buildDashboard(){
+  const root = p3stage('The approaches side by side');
+  const blocks = [];
+  P3CMP.forEach((row, i) => {
+    const col = i % 4, rowNo = Math.floor(i / 4);
+    const g = group(-4.5 + col * 3, 0, -1 + rowNo * 2.6); root.add(g);
+    const b = box(2.2, .5, 1.8, M.glow(P3COLOR[row[4]] || C.grey, {i:.6}), 0, .25, 0); g.add(b);
+    blocks.push(b);
+    const words = row[0].split(' ');
+    addLabel(g, words[0], 0, 1.15, 0, {size:12});
+    addLabel(g, words.slice(1).join(' '), 0, 1.7, 0, {size:12});
+    register(b, { name:row[0], sub:row[4], what:`Energy: ${row[1].replace(/<[^>]+>/g, '')}. Latency: ${row[2]}. Throughput: ${row[3].replace(/<[^>]+>/g, '')}.`, why:row[5], specs:[['Maturity', row[4]]], sits:'One block per approach.' });
+  });
+  /* the key: what each colour means */
+  P3CAT.forEach(([name, color], k) => {
+    const g = group(-4.5 + k * 3, 0, 4.6); root.add(g);
+    g.add(box(.5, .5, .5, M.glow(color, {i:.6}), -1.3, .25, 0));
+    addLabel(g, name, .35, .45, 0, {size:12});
+  });
+  addLabel(root, 'Colour shows maturity. Block size is not a ranking.', 0, 5.6, 4.6, {size:13});
+  updaters.push((dt, t) => { blocks.forEach((b, i) => { b.material.emissiveIntensity = .5 + Math.max(0, Math.sin(t * 1.5 + i * .7)) * .3; }); });
+  framePoints([new THREE.Vector3(-7, 0, -2.5), new THREE.Vector3(7, 5, 6)], 1.6, 1.3);
+  return { blocks };
+}
+addScene({ id:'dashboard', label:'Compare', phase:'Phase 3 · Comparing the approaches', phaseDesc:'the approaches side by side',
+  build: buildDashboard,
+  panel(){ return `<h1>Comparing the approaches</h1><p class="lead">what each one promises and what has actually been built</p>
+    <p>Each block is one approach. ${sim('Colour shows how mature it is. Block size is the same for all of them and is not a ranking.')}</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Approach</th><th>Energy per operation</th><th>Latency</th><th>Throughput</th><th>Maturity</th></tr></thead>
+      <tbody>${P3CMP.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <h2>Reading the table</h2><ul>
+    <li><b>Published numbers are scarce.</b> Only neuromorphic, processing-in-memory and one photonic interconnect figure have maker-published numbers, and each was measured differently. The rest are marked "not published" rather than estimated.</li>
+    <li><b>Maturity.</b> CPUs and GPUs are products at scale. Photonic interconnect is an early product. Analog chips are samples. The rest are research.</li>
+    <li><b>What is not in the table.</b> Ease of programming and performance on real workloads matter as much as these numbers. None of the new approaches runs general software today.</li></ul>
+    <p>Every figure traces to a linked source in its own scene's panel.</p>`; },
+  tour(){ tour.start([
+    { t:'Maturity', x:'Colour shows how far each approach has got. CPU and GPU, in blue, are products at scale. Grey means research.', cam:[[0, 9, 13], [0, 1, 0]] },
+    { t:'Published numbers', x:'Only three approaches have maker-published energy or throughput figures. The honest answer for the rest is "not published".', cam:[[6, 5, 9], [3, 1, 0]] },
   ]); } });
 
 /* ===== 99_tail.html ===== */

@@ -1,0 +1,57 @@
+
+/* ---------- comparison dashboard ---------- */
+/* [approach, energy per operation, latency, throughput, maturity, basis] */
+const P3CMP = [
+  ['Conventional CPU', 'Not collected here', 'Nanoseconds', 'Not collected here', 'Scaled', 'Every desktop and server.'],
+  ['GPU', 'Not collected here', 'Nanoseconds', 'Not collected here', 'Scaled', 'Every AI data center.'],
+  ['Neuromorphic', 'Over 15 TOPS/W (8-bit) <span class="sim">Intel, published</span>', 'Not published', 'Up to 20 petaops <span class="sim">Intel, published</span>', 'Research', 'Hala Point, 1,152 chips.'],
+  ['Processing in memory', 'Over 70% lower energy <span class="sim">Samsung, published</span>', 'Not published', 'Over 2× system performance <span class="sim">Samsung, published</span>', 'Research', 'HBM-PIM, tested in customer systems.'],
+  ['Quantum', 'Not published', 'Not published', 'Not published', 'Research', 'No fault-tolerant machine exists.'],
+  ['Photonic', 'Not published', 'Not published', '114 Tbps interconnect bandwidth <span class="sim">Lightmatter, published</span>', 'Commercial, early', 'Interconnect is a product; compute is not.'],
+  ['Reversible / thermodynamic', 'kT ln 2 per bit erased = 2.9 × 10⁻²¹ J <span class="sim">calculated</span>', 'Not published', 'Not published', 'Research', 'The floor for erasing a bit.'],
+  ['Analog', 'Not published', 'Not published', 'Not published', 'Samples', 'Mythic M1, samples available.'],
+];
+/* maturity categories and their colours. Height carries no meaning in this scene. */
+const P3CAT = [['Scaled', C.blue], ['Commercial, early', C.teal], ['Samples', C.green], ['Research', C.grey]];
+const P3COLOR = Object.fromEntries(P3CAT);
+function buildDashboard(){
+  const root = p3stage('The approaches side by side');
+  const blocks = [];
+  P3CMP.forEach((row, i) => {
+    const col = i % 4, rowNo = Math.floor(i / 4);
+    const g = group(-4.5 + col * 3, 0, -1 + rowNo * 2.6); root.add(g);
+    const b = box(2.2, .5, 1.8, M.glow(P3COLOR[row[4]] || C.grey, {i:.6}), 0, .25, 0); g.add(b);
+    blocks.push(b);
+    const words = row[0].split(' ');
+    addLabel(g, words[0], 0, 1.15, 0, {size:12});
+    addLabel(g, words.slice(1).join(' '), 0, 1.7, 0, {size:12});
+    register(b, { name:row[0], sub:row[4], what:`Energy: ${row[1].replace(/<[^>]+>/g, '')}. Latency: ${row[2]}. Throughput: ${row[3].replace(/<[^>]+>/g, '')}.`, why:row[5], specs:[['Maturity', row[4]]], sits:'One block per approach.' });
+  });
+  /* the key: what each colour means */
+  P3CAT.forEach(([name, color], k) => {
+    const g = group(-4.5 + k * 3, 0, 4.6); root.add(g);
+    g.add(box(.5, .5, .5, M.glow(color, {i:.6}), -1.3, .25, 0));
+    addLabel(g, name, .35, .45, 0, {size:12});
+  });
+  addLabel(root, 'Colour shows maturity. Block size is not a ranking.', 0, 5.6, 4.6, {size:13});
+  updaters.push((dt, t) => { blocks.forEach((b, i) => { b.material.emissiveIntensity = .5 + Math.max(0, Math.sin(t * 1.5 + i * .7)) * .3; }); });
+  framePoints([new THREE.Vector3(-7, 0, -2.5), new THREE.Vector3(7, 5, 6)], 1.6, 1.3);
+  return { blocks };
+}
+addScene({ id:'dashboard', label:'Compare', phase:'Phase 3 · Comparing the approaches', phaseDesc:'the approaches side by side',
+  build: buildDashboard,
+  panel(){ return `<h1>Comparing the approaches</h1><p class="lead">what each one promises and what has actually been built</p>
+    <p>Each block is one approach. ${sim('Colour shows how mature it is. Block size is the same for all of them and is not a ranking.')}</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Approach</th><th>Energy per operation</th><th>Latency</th><th>Throughput</th><th>Maturity</th></tr></thead>
+      <tbody>${P3CMP.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <h2>Reading the table</h2><ul>
+    <li><b>Published numbers are scarce.</b> Only neuromorphic, processing-in-memory and one photonic interconnect figure have maker-published numbers, and each was measured differently. The rest are marked "not published" rather than estimated.</li>
+    <li><b>Maturity.</b> CPUs and GPUs are products at scale. Photonic interconnect is an early product. Analog chips are samples. The rest are research.</li>
+    <li><b>What is not in the table.</b> Ease of programming and performance on real workloads matter as much as these numbers. None of the new approaches runs general software today.</li></ul>
+    <p>Every figure traces to a linked source in its own scene's panel.</p>`; },
+  tour(){ tour.start([
+    { t:'Maturity', x:'Colour shows how far each approach has got. CPU and GPU, in blue, are products at scale. Grey means research.', cam:[[0, 9, 13], [0, 1, 0]] },
+    { t:'Published numbers', x:'Only three approaches have maker-published energy or throughput figures. The honest answer for the rest is "not published".', cam:[[6, 5, 9], [3, 1, 0]] },
+  ]); } });

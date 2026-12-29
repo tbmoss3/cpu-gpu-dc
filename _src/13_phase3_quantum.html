@@ -1,0 +1,48 @@
+
+/* ---------- quantum: a two-qubit circuit, a Bloch sphere, and a measured outcome ---------- */
+function buildQuantum(){
+  const root = p3stage('Quantum: probabilities, not certainties');
+  const names = ['Hadamard gate', 'CNOT gate', 'Measurement'];
+  const whats = ['Puts qubit 0 into an equal mixture of 0 and 1.', 'Flips qubit 1 only when qubit 0 is 1. This links the two qubits.', 'Reads out one classical answer.'];
+  const gates = [-4, 0, 4].map((gx, g) => {
+    const gate = box(1.2, 1.2, .22, M.glow(g === 2 ? C.warn : C.blue, {i:.7}), gx, 1.6, -3); root.add(gate);
+    addLabel(root, ['H on qubit 0', 'CNOT', 'Measure'][g], gx, 2.6, -3, {size:12});
+    register(gate, { name:names[g], sub:'a step in the circuit', what:whats[g], why:'Quantum algorithms are built from a small set of steps like these.', specs:[['Steps in this circuit', '3']], sits:'Applied in sequence, left to right.' });
+    return gate;
+  });
+  const wires = [0, 1].map(q => wire(root, [-7, 1.6 - q * 1.3, -3], [6, 1.6 - q * 1.3, -3], C.grey, .03));
+  const blobs = [0, 1].map(q => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.3, 20, 16), M.glow(C.teal, {i:.8})); b.position.set(-7, 1.6 - q * 1.3, -3); root.add(b); return b;
+  });
+  /* Bloch sphere: an arrow whose tilt is the state before measurement */
+  const sphere = group(9.5, 2.6, 3); root.add(sphere);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1.7, 32, 24), M.glass(C.blue, {o:.12})); sphere.add(shell);
+  sphere.add(cyl(.02, .02, 3.8, M.std(C.grey), 0, 0, 0, 8));
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(.16, .8, 12), M.glow(C.warn, {i:1})); sphere.add(arrow);
+  addLabel(root, 'Bloch sphere: one qubit as an arrow', 9.5, .5, 3, {size:12});
+  register(shell, { name:'Bloch sphere', sub:'a picture of one qubit', what:'A single qubit is drawn as an arrow from the centre to the surface.', why:'The arrow shows a mixture of 0 and 1. The pole it leans toward is the more likely outcome.', specs:[['North pole', '|0⟩'], ['South pole', '|1⟩']], sits:'Beside the circuit, as a readout of one qubit.' });
+  /* measured outcome: 00 and 11 only, each about half the time */
+  const bell = group(-1, .3, 4.5); root.add(bell);
+  [[-2.4, '00', 1], [-0.6, '11', 1], [1.2, '01', 0], [3, '10', 0]].forEach(([x, label, on]) => {
+    const h = on ? 2.2 : .06;
+    bell.add(box(1.1, h, .5, M.glow(on ? C.green : C.grey, {i:.7}), x, h / 2, 0));
+    addLabel(bell, label, x, h + .4, 0, {size:11});
+  });
+  let acc = 0, step = 0, last = -1;
+  current.stepNo = () => step;
+  updaters.push((dt, t) => {
+    acc += wallDt();
+    if (acc > 3){ acc = 0; step = (step + 1) % QSTEP.length; }
+    if (step !== last){
+      last = step;
+      const el = $id('q-step'); if (el){ el.textContent = QSTEP[step].s; document.querySelectorAll('#q-steps li').forEach((li, i) => li.classList.toggle('on', i === step)); }
+    }
+    blobs.forEach((b, q) => { b.position.x = -7 + ((t * .55 + q * .3) % 1) * 14; });
+    const k = (Math.sin(t * .9) + 1) / 2, tilt = .35 + k * .5;
+    arrow.rotation.z = -tilt; arrow.position.set(Math.sin(tilt) * 1.2, Math.cos(tilt) * 1.2, 0);
+    const on = step === 3;
+    bell.children.forEach((c, i) => { if (c.isMesh) c.material.emissiveIntensity = (i < 2 ? .7 : .2) * (on ? 1 : .4) + .1; });
+  });
+  framePoints([new THREE.Vector3(-8, 0, -4), new THREE.Vector3(10, 5, 5)], 1.6, 1.3);
+  return { gates, blobs, sphere, arrow, bell, wires };
+}

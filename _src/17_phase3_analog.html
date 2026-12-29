@@ -1,0 +1,54 @@
+
+/* ---------- analog and bio-inspired: values as continuous signals ---------- */
+function buildAnalog(){
+  const root = p3stage('Analog and bio-inspired: values as signals, not bits');
+  /* a crossbar: rows and columns, a value stored where they cross */
+  const N = 6, bars = [];
+  const cross = group(-5, 0, 0); root.add(cross);
+  for (let i = 0; i < N; i++){
+    const r = cyl(.05, .05, 6, M.std(C.gold, {r:.4, m:.7}), 0, .9, (i - 2.5) * .9, 8); r.rotation.z = Math.PI / 2; cross.add(r);
+    const c = cyl(.05, .05, 6, M.std(C.silver, {r:.4, m:.7}), (i - 2.5) * .9, .9, 0, 8); c.rotation.x = Math.PI / 2; cross.add(c);
+  }
+  const cells = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++){
+    const cell = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 10), M.glow(C.teal, {i:.2}));
+    cell.position.set((j - 2.5) * .9, .9, (i - 2.5) * .9); cross.add(cell); cells.push(cell);
+  }
+  addLabel(root, 'A crossbar: a value is stored where each row and column meet', -5, 2.6, 0, {size:12});
+  register(cross, { name:'Analog crossbar', sub:'a grid of stored weights', what:'Rows and columns cross. At each crossing a physical property (such as how easily current flows) stands for a number.', why:'Reading one row and one column produces the sum of their products directly, using physics instead of a clocked sequence of instructions.', specs:[['Crossings in this scene', `${N * N}`]], sits:'On an analog compute-in-memory chip.' });
+  /* a waveform: the value is the height of the signal */
+  const wave = group(6, 0, 0); root.add(wave);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(61).fill(0).map((_, i) => new THREE.Vector3((i - 30) * .18, 1 + Math.sin(i / 4) * .5, 0))), new THREE.LineBasicMaterial({color:C.warn}));
+  wave.add(line);
+  addLabel(root, 'A value carried as a signal level', 6, 2.6, 0, {size:12});
+  register(line, { name:'Analog signal', sub:'a continuous value', what:'A number is carried as a voltage, a current or a light level rather than as bits.', why:'One wire then carries a whole range of values, and simple arithmetic happens as the signals add.', specs:[['Precision', 'limited by noise and device variation']], sits:'Between analog compute blocks.' });
+  const pos = line.geometry.attributes.position;
+  updaters.push((dt, t) => {
+    for (let i = 0; i < 61; i++) pos.setY(i, 1 + Math.sin(i / 4 + t * 2) * .5);
+    pos.needsUpdate = true;
+    const k = Math.floor(t * 1.5) % N;
+    cells.forEach((cell, i) => { cell.material.emissiveIntensity = ((i / N) | 0) === k || i % N === k ? 1.3 : .2; });
+  });
+  framePoints([new THREE.Vector3(-9, 0, -3.5), new THREE.Vector3(11, 2.5, 3.5)], 1.6, 1.3);
+  return { cross, line, cells };
+}
+addScene({ id:'analog', label:'Analog & bio-inspired', phase:'Phase 3 · Analog and bio-inspired', phaseDesc:'values as signals, not bits',
+  build: buildAnalog,
+  panel(){ return `<h1>Analog and bio-inspired computing</h1><p class="lead">numbers carried as physical quantities</p>
+    <p>The crossbar and signal in this scene are ${sim()}.</p>
+    ${p3badge('analog')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.analog}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Physics does the arithmetic.</b> Ohm's law multiplies a stored value by an input, and Kirchhoff's law adds the results. One read gives a whole dot product.</li>
+    <li><b>Values are continuous.</b> A number is a voltage, a current or a charge, not a string of bits.</li>
+    <li><b>Bio-inspired designs.</b> Brain-style chips borrow the neuron's idea of many simple units that sum inputs and fire, often in analog.</li></ol>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Mythic M1</b>: an analog compute-in-memory chip, shown running a 0.5-billion-parameter language model.</li>
+    <li><b>IBM NorthPole</b>: a digital chip designed around memory placed beside compute.</li></ul>
+    <h2>Where it stands</h2><p>Analog compute is efficient for matrix multiply at low precision. It is limited by noise, by variation between devices, and by the difficulty of storing exact values, so it suits inference more than training.</p>
+    ${p3src(['mythic', 'pcm'])}`; },
+  tour(){ tour.start([
+    { t:'The crossbar', x:'Rows and columns cross. Where they meet, a physical property stands for a number.', cam:[[-5, 8, 8], [-5, .9, 0]] },
+    { t:'Physics as arithmetic', x:"Applying Ohm's law and Kirchhoff's law to the grid multiplies and adds in one step, with no instructions.", cam:[[-5, 4, 6], [-5, .9, 0]] },
+    { t:'Continuous signals', x:'A signal level can carry a range of values, but noise limits how precise it can be.', cam:[[6, 4, 6], [6, 1, 0]] },
+  ]); } });

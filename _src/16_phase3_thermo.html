@@ -1,0 +1,43 @@
+
+/* ---------- reversible and thermodynamic: the energy floor ---------- */
+function buildThermo(){
+  const root = p3stage('Reversible and thermodynamic: the energy floor');
+  const bits = [0, 1, 2].map(i => p3part(root, `Bit ${i + 1}`, 'a switch that holds 0 or 1', 'A physical switch that stores one bit.', 'Erasing it when its value is unknown must release heat. A step that can be undone need not.', [['Room-temperature limit', 'kT ln 2 = 2.9 × 10⁻²¹ J <span class="sim">calculated</span>']], 'In the logic of a processor.', -6 + i * 2.6, .8, 0, 1.4, 1.4, 1.4, C.grey));
+  /* a reversible gate: the output still contains the input */
+  const rev = group(5, .8, 0); root.add(rev);
+  rev.add(box(.7, .7, .7, M.glow(C.blue, {i:.8}), -1.6, 0, 0), box(.7, .7, .7, M.glow(C.violet, {i:.8}), -1.6, 0, 1), box(.7, .7, .7, M.glow(C.green, {i:.8}), 1.6, 0, 0), box(.7, .7, .7, M.glow(C.grey, {i:.5}), 1.6, 0, 1));
+  addLabel(rev, 'Reversible gate (a Toffoli gate)', 0, 1.6, 0, {size:12});
+  register(rev, { name:'Reversible gate', sub:'Toffoli gate', what:'A gate whose output still contains its inputs, so the step can be run backwards.', why:'A step that can be undone does not have to throw information away, and in principle does not have to release heat.', specs:[['Inputs', '3 bits'], ['Outputs', '3 bits (reversible)']], sits:'Inside the logic of a hypothetical reversible processor.' });
+  const wall = box(.2, 2.2, 4, M.std(C.red, {r:.6}), 0, 1.1, -2.2); root.add(wall);
+  addLabel(root, 'Erasing a bit releases heat: kT ln 2', 0, 2.4, -2.2, {size:12});
+  let acc = 0, phase = 0;
+  const waste = heatParticles(root, [[0, .4, -1], [0, .4, 1]], 24, {size:.09, speed:.5});
+  updaters.push((dt, t) => {
+    acc += dt;
+    if (acc > 2.4){ acc = 0; phase = (phase + 1) % 3; }
+    waste.visible = phase === 1;
+    bits.forEach(b => b.children[0].material.color.set(phase === 1 ? C.red : 0x8a94a6));
+  });
+  framePoints([new THREE.Vector3(-8, 0, -3), new THREE.Vector3(7, 2.5, 2)], 1.6, 1.3);
+  return { bits, rev, waste, wall };
+}
+addScene({ id:'thermo', label:'Reversible & thermodynamic', phase:'Phase 3 · Reversible and thermodynamic', phaseDesc:'the energy floor of computation',
+  build: buildThermo,
+  panel(){ return `<h1>Reversible and thermodynamic computing</h1><p class="lead">the physics that sets a floor on energy use</p>
+    <p>The bit erasure and heat shown here are ${sim()}.</p>
+    ${p3badge('thermo')}
+    <h2>Which limit it addresses</h2><p>${P3LIMIT.thermo}</p>
+    <h2>How it works</h2><ol>
+    <li><b>Landauer's limit.</b> Erasing one bit of unknown value must release at least kT ln 2 of heat. At room temperature that is about 2.9 × 10⁻²¹ J.</li>
+    <li><b>Reversible logic.</b> A gate whose output still contains its input does not erase anything, so in principle it costs no energy.</li>
+    <li><b>Recycling energy.</b> If a circuit is switched slowly and its energy is recycled, it can approach the floor.</li></ol>
+    <h2>Where it stands</h2><p>Modern chips use roughly a billion times more energy per bit than Landauer's limit, so the limit is not what limits chips today. The obstacle is practical: reversible designs are slow and hard to build. The limit has been approached in the lab in a 2012 experiment.</p>
+    <h2>Real-world implementations</h2><ul>
+    <li><b>Landauer's limit</b>: approached but not reached in a 2012 experiment.</li>
+    <li><b>Adiabatic and reversible logic</b>: laboratory prototypes only.</li></ul>
+    ${p3src(['landauer'])}`; },
+  tour(){ tour.start([
+    { t:'A bit is physical', x:'Every 0 and 1 is a real switch with a physical state. Changing it has a cost set by physics.', cam:[[0, 7, 8], [0, 1, 0]] },
+    { t:'Erasing costs energy', x:'Throwing away an unknown bit must release heat. That heat is the Landauer limit, and it cannot be avoided.', cam:[[4, 4, 5], [0, .8, -2]] },
+    { t:'Reversible gates', x:'A gate that keeps its inputs can be undone, so it does not have to throw information away.', cam:[[9, 5, 6], [5, .8, 0]] },
+  ]); } });

@@ -1,0 +1,83 @@
+
+/* =====================================================================
+   DETAIL — textures and shapes drawn in the browser (no files to load).
+   They add the small features that make parts read as real hardware.
+   ===================================================================== */
+function seeded(seed){ let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function canvasTex(cv){
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/* a circuit board surface: traces with 45-degree corners, solder pads, printed labels, screw holes */
+function pcbTexture({base='#0d3b2e', trace='#c9a24a', w=1024, seed=7}={}){
+  const rnd = seeded(seed);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 46; i++){
+    const y0 = rnd() * w, x0 = rnd() * w, len = 120 + rnd() * 420;
+    const dir = rnd() < .5 ? 1 : -1, jog = dir * (18 + rnd() * 40);
+    g.strokeStyle = trace; g.globalAlpha = .5 + rnd() * .3; g.lineWidth = 1.6 + rnd() * 1.8;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len * .55, y0); g.lineTo(x0 + len * .55 + jog, y0 + jog); g.lineTo(x0 + len + jog, y0 + jog); g.stroke();
+    g.globalAlpha = .95; g.fillStyle = trace;
+    g.beginPath(); g.arc(x0, y0, 4.5, 0, 7); g.fill();
+    g.beginPath(); g.arc(x0 + len + jog, y0 + jog, 4.5, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  for (let k = 0; k < 70; k++){
+    const x = rnd() * w, y = rnd() * w, n = 2 + Math.floor(rnd() * 5);
+    g.fillStyle = trace;
+    for (let j = 0; j < n; j++){ g.fillRect(x + j * 9, y, 5, 5); g.fillRect(x + j * 9, y + 15, 5, 5); }
+    g.fillStyle = '#15181e'; g.fillRect(x - 2, y + 5, n * 9, 10);
+  }
+  g.fillStyle = 'rgba(235,240,246,.78)'; g.font = '600 13px ui-monospace,monospace';
+  for (let k = 0; k < 34; k++) g.fillText((k % 3 === 0 ? 'U' : k % 3 === 1 ? 'R' : 'C') + Math.floor(rnd() * 900 + 10), rnd() * (w - 60), rnd() * (w - 20));
+  g.font = '600 15px ui-monospace,monospace'; g.fillText('REV 1.3', w - 92, w - 20);
+  for (const [x, y] of [[34, 34], [w - 34, 34], [34, w - 34], [w - 34, w - 34]]){
+    g.strokeStyle = 'rgba(201,162,74,.95)'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke();
+    g.fillStyle = '#06080b'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
+  }
+  return canvasTex(cv);
+}
+
+/* brushed metal: fine lines that catch the light, for heat sinks and drive platters */
+function brushedTexture(color='#b9c2cc', w=512){
+  const rnd = seeded(11);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 2600; i++){
+    g.strokeStyle = `rgba(${rnd() < .5 ? '255,255,255' : '0,0,0'},${.03 + rnd() * .06})`;
+    g.lineWidth = 1; const y = rnd() * w;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  }
+  return canvasTex(cv);
+}
+
+/* a silicon die seen under the lid: blocks of logic, like a real die photograph */
+function dieTexture(w=512){
+  const rnd = seeded(3);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#3b4d72'; g.fillRect(0, 0, w, w);
+  const cols = 8, cell = w / cols;
+  for (let r = 0; r < cols; r++) for (let c = 0; c < cols; c++){
+    const t = rnd();
+    g.fillStyle = t < .18 ? '#8fa3c4' : t < .3 ? '#5b6f95' : t < .42 ? '#2c3a58' : '#45587e';
+    g.fillRect(c * cell + 3, r * cell + 3, cell - 6, cell - 6);
+  }
+  for (let i = 0; i < 500; i++){
+    g.fillStyle = `rgba(230,238,250,${.05 + rnd() * .12})`;
+    g.fillRect(rnd() * w, rnd() * w, 2, 2 + rnd() * 8);
+  }
+  return canvasTex(cv);
+}
+
+/* a box with softly rounded edges: the highlight along a rounded edge is a large part of why things look solid */
+const _rbox = new Map();
+function rbox(w, h, d, mat, x=0, y=0, z=0, r=0.05){
+  const k = `${w}|${h}|${d}|${r}`;
+  let geo = _rbox.get(k);
+  if (!geo){ geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)); _rbox.set(k, geo); }
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m;
+}

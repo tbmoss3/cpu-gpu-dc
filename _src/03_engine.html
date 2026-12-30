@@ -5,12 +5,19 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /* ---------- basic setup ---------- */
 const $ = s => document.querySelector(s);
 const canvas = $('#c3d');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+/* realistic look: soft shadows, film-style tone mapping, correct colour output */
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+/* cheap on phones: a smaller shadow map and fewer shadow-casting lights are enough here */
+const isSmall = Math.min(innerWidth, innerHeight) < 640;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
 camera.position.set(14, 10, 18);
@@ -26,13 +33,42 @@ function resize(){
 addEventListener('resize', resize);
 
 /* ---------- lighting ---------- */
-scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x101418, 0.9));
-const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(8, 14, 10); scene.add(key);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x242a33, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(8, 14, 10); scene.add(key);
+/* the key light casts soft shadows onto the board so parts sit on it instead of floating */
+key.castShadow = true;
+key.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
+key.shadow.camera.left = -20; key.shadow.camera.right = 20; key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
+key.shadow.camera.near = 1; key.shadow.camera.far = 60; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
 const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
+/* reflections: a generated studio environment, so metal and glass reflect something without loading any file */
+{
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 24, 40), new THREE.MeshBasicMaterial({color:0x6a7688, side:THREE.BackSide}));
+  env.add(room);
+  const strip = (w, h, x, y, z, ry, c) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:c})); p.position.set(x, y, z); p.rotation.y = ry; env.add(p); };
+  strip(22, 5, 0, 11.6, 0, Math.PI, 0xffffff);            /* ceiling light panel */
+  strip(14, 4, 0, 2, -19.6, 0, 0x4a5f8a);                 /* cool wall */
+  strip(14, 4, 19.6, 2, 0, -Math.PI / 2, 0x8a7a5a);       /* warm wall */
+  strip(9, 3, -19.6, 5, 4, Math.PI / 2, 0x9fb4d8);         /* side window */
+  strip(12, 7, 0, 4, -19.6, 0, 0xf2f7ff);                /* broad front panel: gives metal a bright band to reflect */
+  strip(12, 7, 0, 4, 19.6, Math.PI, 0xf2f7ff);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(env, 0, .1).texture; pmrem.dispose();
+}
+/* the graphics hardware name, reported for the performance notes in the site's README */
+const gl = renderer.getContext();
+const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+const gpuString = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+
 const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
+/* a warm accent light from the front-left picks out edges and gives the metal something bright to catch */
+const rim = new THREE.DirectionalLight(0xffe2c0, 1.25); rim.position.set(-12, 9, 14); scene.add(rim);
+/* the studio floor is drawn beneath the grid and stays for every scene; it takes the parts' shadows */
+scene.add(studioFloor());
 
 /* ---------- colors ---------- */
-const C = { pcb:0x0d3b2e, pcbDark:0x0a2e24, gold:0xd9a441, silver:0xb9c2cc, dark:0x1b222c, black:0x0e1218,
+const C = { red:0xd8443c, pcb:0x0d3b2e, pcbDark:0x0a2e24, gold:0xd9a441, silver:0xb9c2cc, dark:0x1b222c, black:0x0e1218,
   silicon:0x2b3a55, die:0x3a4f78, green:0x5ee1a0, blue:0x6fb3ff, warn:0xffb454, hot:0xff6b5e, violet:0xa98bff,
   copper:0xc77b3a, plastic:0x11161d, ram:0x1d6b3a, white:0xe8edf3, grey:0x3a4454, teal:0x2fd6c0 };
 
@@ -132,6 +168,17 @@ function heatParticles(parent, pts, n = 30, {size=.09, speed=.35} = {}){
   return inst;
 }
 function addScene(def){ scenes.push(def); return def; }
+/* every part casts and receives shadows so it sits on the board instead of floating */
+function setShadows(o){ o.traverse(m => {
+  if (m.isMesh && !m.isSprite && !m.isInstancedMesh){ m.castShadow = true; m.receiveShadow = true; }
+  /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
+  if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;
+  /* dark, nearly non-reflective parts read as flat silhouettes; a little reflection gives them an outline of light */
+  if (m.isMesh && m.material && m.material.metalness !== undefined && m.material.metalness < .5 && m.material.color){
+    const c = m.material.color; const lum = .2126 * c.r + .7152 * c.g + .0722 * c.b;
+    if (lum < .12) m.material.envMapIntensity = Math.max(m.material.envMapIntensity || 1, 1.6);
+  }
+}); return o; }
 function clearWorld(){
   if (world){ scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m.dispose()); } }); }
   world = new THREE.Group(); scene.add(world);
@@ -151,6 +198,6 @@ function loop(){
     camera.position.lerpVectors(camAnim.from.p, camAnim.to.p, k); controls.target.lerpVectors(camAnim.from.t, camAnim.to.t, k); }
   tick(dt, t); controls.update(); renderer.render(scene, camera); frames++;
 }
-window.__cgdc = { frames: () => frames, scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
+window.__cgdc = { frames: () => frames, renderer, gpu: () => gpuString, slowGraphics: () => slowGraphics,readme: () => readme(), showScene: id => showScene(id), lessons: () => LESSONS, openLesson: id => openLesson(id), progCount: () => prog.count(), progSet: (id, v) => prog.set(id, v), scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
 addEventListener('error', e => window.__cgdc.errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.reason)));

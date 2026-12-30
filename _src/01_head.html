@@ -79,6 +79,28 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 #panel .lead{font-size:15.5px;color:var(--ink)}
 #panel ul{margin:8px 0 8px 18px;color:#c6cfda;font-size:14.5px}
 #panel li{margin:4px 0}
+/* ---- lessons ---- */
+#panel .l-unit{color:var(--accent);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin:0}
+#panel .l-goal{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-size:14px}
+#panel .lesson h3{font-size:15px;margin:18px 0 4px;font-weight:700}
+#panel .lesson p{font-size:15px;line-height:1.6}
+#panel .term{color:var(--accent2);border-bottom:1px dotted var(--accent2);cursor:help}
+#panel .l-try{border-left:3px solid var(--accent);padding:8px 12px;margin:18px 0;font-size:14px;color:#c6cfda;background:var(--panel2);border-radius:0 var(--r) var(--r) 0}
+#panel .q{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r)}
+#panel .q p{margin:0 0 8px;color:var(--ink);font-weight:600}
+#panel .qz{display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+#panel .qz:hover{border-color:var(--accent2)}
+#panel .qz.right{border-color:var(--accent);background:rgba(94,225,160,.14)}
+#panel .qz.wrong{border-color:var(--hot);background:rgba(255,107,94,.12)}
+#panel .qz-msg{min-height:1.2em;margin:6px 0 0!important;font-size:13px;color:#c6cfda}
+#panel .l-done{margin:18px 0 6px}
+#lesson-progress button{display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer}
+#lesson-progress button.done{border-color:var(--accent);color:var(--accent)}
+#lesson-progress button.lsn-reset{color:var(--hot);border-style:dashed}
+#glossary{position:fixed;max-width:270px;padding:10px 12px;border-radius:8px;background:#101821;border:1px solid var(--accent2);color:var(--ink);font-size:13.5px;line-height:1.45;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#glossary b{color:var(--accent2)}
+#glossary.hide{display:none}
+
 #panel code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:var(--panel2);padding:1px 5px;border-radius:4px}
 .spec{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
 .spec td{padding:6px 0;border-bottom:1px solid #1a212b;vertical-align:top}
@@ -200,6 +222,7 @@ kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);b
       <div class="nav"><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-prev">‹ Back</button><span class="n"></span><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-next">Next ›</button></div>
     </div>
     <div id="tip"></div>
+    <div id="glossary" class="ov hide" role="tooltip"></div>
     <div id="hint"></div>
   </main>
   <aside id="panel" aria-live="polite"></aside>

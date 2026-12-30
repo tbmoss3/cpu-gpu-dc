@@ -1,0 +1,31 @@
+
+const UNIT2 = [
+  { id:'cycle', scene:'cycle', unit:'Unit 2 · The processor at work', title:'The instruction cycle',
+    goal:'follow one instruction from memory to a stored answer.',
+    sections:[
+      { h:'The idea', t:'A program is a list of {instruction} kept in memory. The processor walks through them one at a time. This is called the stored-program idea, and it is why one machine can run any program: a program is only data.' },
+      { h:'Fetch', t:'The processor looks at a counter called the program counter, which holds the {address} of the next instruction. It asks memory for the value at that address and puts the answer in a {register} called the instruction register. Then it adds one to the counter.' },
+      { h:'Decode', t:'The instruction is a pattern of bits. The control unit reads the pattern to work out what to do and which registers to use. In this scene the instructions have been made short so you can read them.' },
+      { h:'Execute and write back', t:'The arithmetic unit carries out the maths. The answer is written into a register or sent back to memory. Then the whole loop starts again on the next instruction.' },
+      { h:'The bottleneck', t:'In this design the instruction and the data travel on the same wires, so the processor cannot fetch an instruction and a number at the same moment. The processor often waits for memory. Press Starve the CPU to see this.' },
+    ],
+    quiz:[
+      { q:'What does the program counter hold?', a:['The memory address of the next instruction', 'The result of the last maths', 'The speed of the clock'], correct:0 },
+      { q:'Why can one machine run many different programs?', a:['Because a program is stored as data in memory', 'Because it is rebuilt for each program', 'Because every program is wired in'], correct:0 },
+    ],
+    try:'Press Play and watch the four stages light up in turn. Then press Step to move one stage at a time.' },
+
+  { id:'bottleneck', scene:'cycle', unit:'Unit 2 · The processor at work', title:'Why waiting for memory is the biggest slowdown',
+    goal:'explain the von Neumann bottleneck and one way to relieve it.',
+    sections:[
+      { h:'The idea', t:'A processor can work much faster than memory can deliver data. When it has to wait, it does nothing useful. This gap is called the von Neumann bottleneck.' },
+      { h:'The shared pipe', t:'Instructions and data come through the same {bus}. A {bus} is shared, so only one value can travel at a time. Wider buses and faster memory move more {bandwidth}, but the processor still waits.' },
+      { h:'Two ways to relieve it', t:'One way is to keep a copy of what is needed close by, which is what {cache} does. Another is to have separate routes for instructions and data. That design is called the Harvard design. Switch to Harvard with the button under the scene.' },
+      { h:'A number to hold on to', t:'Memory used with the Ryzen 9 9950X moves up to 89.6 gigabytes each second at its rated speed. A processor can use far more than that when all its cores are busy. This is why memory speed, not only processor speed, decides how fast a computer feels.' },
+    ],
+    quiz:[
+      { q:'What is the von Neumann bottleneck?', a:['The processor waiting for data from memory', 'A memory chip that has broken', 'A cable that is too short'], correct:0 },
+      { q:'What does a cache do?', a:['Keeps often-used data close to the processor', 'Stores files when the power is off', 'Makes the screen brighter'], correct:0 },
+    ],
+    try:'Press Starve the CPU and watch the stall meter. Then switch to Harvard and compare.' },
+];

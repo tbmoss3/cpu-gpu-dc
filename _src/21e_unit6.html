@@ -1,0 +1,99 @@
+
+const UNIT6 = [
+  { id:'future', scene:'neuromorphic', unit:'Unit 6 · New ways to compute', title:'Why look beyond the computer we have',
+    goal:'name the limits of today\'s computers that new designs try to fix.',
+    sections:[
+      { h:'The idea', t:'The design used in almost every computer has been the same for decades: a processor, separate memory, and wires between them. It works very well, but it has limits. Several new designs try to get around one of them.' },
+      { h:'Limit 1: moving data costs energy', t:'Doing the maths uses little energy. Carrying numbers between memory and processor uses much more. The further data travels, the more {watt} it costs.' },
+      { h:'Limit 2: heat', t:'Every improvement that makes chips faster also makes them hotter. Cooling now limits many designs. Any new approach that uses less {energy} is valuable mainly because it produces less {heat}.' },
+      { h:'Limit 3: one thing at a time', t:'An ordinary computer handles each value as a definite 0 or 1. Some problems, such as simulating molecules, grow so fast that this way of working can never keep up.' },
+    ],
+    quiz:[
+      { q:'Which uses most of the energy in a computer?', a:['Moving data between memory and processor', 'Doing the maths itself', 'Showing the screen'], correct:0 },
+      { q:'Why is less energy use so important?', a:['Less energy means less heat to remove', 'It makes the screen brighter', 'It makes the case smaller'], correct:0 },
+    ],
+    try:'Each of the next five tabs shows one new design. Open each one and read what limit it addresses.' },
+
+  { id:'neuromorphic', scene:'neuromorphic', unit:'Unit 6 · New ways to compute', title:'Computing like a brain: spikes, not clocks',
+    goal:'explain how a neuromorphic chip differs from an ordinary processor.',
+    sections:[
+      { h:'The idea', t:'A brain uses far less power than a computer for some tasks. It works by sending brief pulses only when something happens, instead of moving numbers on a fixed beat. Chips built this way are called neuromorphic.' },
+      { h:'Spikes', t:'Each unit sends a {spike}, a brief pulse, when its input passes a threshold. Units that receive nothing stay quiet and use little energy. An ordinary processor, by contrast, runs every step on every {clock} tick whether or not there is work.' },
+      { h:'Memory where the work is', t:'In these chips the memory and the processing sit in the same place. There is no long trip for data, which removes much of the energy cost of moving it.' },
+      { h:'Real examples', t:'Intel\'s Loihi 2 chip and the Hala Point system built from it, and IBM\'s NorthPole chip, are research examples. They are not general-purpose products yet. Read the panel for sourced figures.' },
+    ],
+    quiz:[
+      { q:'What does a neuromorphic chip send?', a:['Brief pulses only when something happens', 'Numbers on every clock tick', 'Light pulses'], correct:0 },
+      { q:'Why does it save energy?', a:['Quiet units do little work, and data does not travel far', 'It has no memory', 'It runs at a higher voltage'], correct:0 },
+    ],
+    try:'Press Play and watch the pulses travel between units.' },
+
+  { id:'pim', scene:'pim', unit:'Unit 6 · New ways to compute', title:'Computing inside memory',
+    goal:'explain why doing maths where the data is stored saves energy.',
+    sections:[
+      { h:'The idea', t:'In an ordinary computer, data must travel from memory to the processor and back for every step. Moving it costs far more energy than working on it.' },
+      { h:'The change', t:'Processing-in-memory places small computing units inside the memory itself. The numbers are worked on where they already are, and only the result leaves. {hbm} is the kind of fast memory this is built into.' },
+      { h:'What it is good for', t:'Tasks that read huge amounts of data and do simple maths on each value. This shape of work is common in AI, which is why memory makers are building it.' },
+      { h:'Real examples', t:'Samsung\'s HBM-PIM and SK hynix\'s GDDR6-AiM are samples and prototypes, not products you can buy for a PC. The panel lists the makers\' published figures and their sources.' },
+    ],
+    quiz:[
+      { q:'Where does processing-in-memory do the maths?', a:['Inside the memory itself', 'In the power supply', 'On the screen'], correct:0 },
+      { q:'What cost does this mostly save?', a:['The energy of moving data to the processor', 'The cost of the case', 'The cost of the screen'], correct:0 },
+    ],
+    try:'Watch the data being worked on where it sits, with no trip to the processor.' },
+
+  { id:'quantum', scene:'quantum', unit:'Unit 6 · New ways to compute', title:'Quantum computing',
+    goal:'explain what a quantum bit is, without the hype.',
+    sections:[
+      { h:'The idea', t:'An ordinary bit is definitely 0 or 1. A {qubit} can be held in a blend of both until it is measured. That blend is called {superposition}.' },
+      { h:'What the blend is good for', t:'A quantum algorithm sets up a pattern where wrong answers cancel each other out through {interference} and right answers reinforce. It is not trying every answer at once and then reading them all: measuring gives one result only.' },
+      { h:'Linking qubits', t:'Qubits can also be linked, which is called {entanglement}, so that measuring one tells you about another. Quantum algorithms use this to do some specific tasks far faster than any ordinary computer.' },
+      { h:'Honest limits', t:'Today\'s quantum computers are small and make errors, and they are used for research. They do not speed up ordinary tasks such as language models. The panel names real machines, with sources.' },
+    ],
+    quiz:[
+      { q:'Does a quantum computer try every answer at once and read them all?', a:['No. It uses interference so right answers stand out, and measures one result', 'Yes, always', 'Only for small problems'], correct:0 },
+      { q:'What is a qubit?', a:['A bit that can be held in a blend of 0 and 1', 'A larger byte', 'A type of memory'], correct:0 },
+    ],
+    try:'Press Step and watch two qubits become linked into a shared state.' },
+
+  { id:'photonic', scene:'photonic', unit:'Unit 6 · New ways to compute', title:'Computing with light',
+    goal:'explain why light can carry more data with less heat.',
+    sections:[
+      { h:'The idea', t:'Today\'s chips send data through copper wires and through optical cables that change it from electrical to light. Both steps generate heat. The idea here is to keep it light all the way through.' },
+      { h:'Why light', t:'A {photon} has no charge. Beams of light can pass through each other without interfering, so many signals can share one guide without interacting.' },
+      { h:'The trade', t:'Light moves and mixes signals well but does not store them well: it cannot sit still and wait. So the most realistic use is moving data between chips, while chips with memory do the remembering. Other designs use analogue physics for the maths' },
+      { h:'Real examples', t:'Lightmatter\'s interconnect is an early product. Other optical designs are research. The panel lists published figures with sources.' },
+    ],
+    quiz:[
+      { q:'What is light best at in a computer?', a:['Moving many signals at once with little heat', 'Storing data for a long time', 'Replacing every part of a chip today'], correct:0 },
+    ],
+    try:'Watch light pulses pass through the guide without turning back into electrical signals.' },
+
+  { id:'thermo', scene:'thermo', unit:'Unit 6 · New ways to compute', title:'The energy cost of forgetting',
+    goal:'explain the smallest possible energy cost of erasing one bit.',
+    sections:[
+      { h:'The idea', t:'Physics sets a hard floor on the {energy} needed to erase one {bit} of information. It is called the Landauer limit. Erasing means starting from an unknown value and forcing it to a definite one.' },
+      { h:'Why erasing costs energy', t:'The link comes from a deep idea: information is physical. A bit is stored in a real object, and making an unknown value definite throws away a possibility. That cannot be undone without energy leaving as {heat}.' },
+      { h:'How far above the floor we are', t:'The limit is tiny. Today\'s chips use around a billion times more energy per operation than the limit, so it does not limit them yet. It matters because it shows the floor exists and how far designs could still go.' },
+      { h:'Reversible computing', t:'If a step never throws information away, in principle it need not pay this cost. Designs that keep every step reversible are an active research topic. They are not practical yet.' },
+    ],
+    quiz:[
+      { q:'What does the Landauer limit describe?', a:['The smallest energy cost of erasing one bit', 'The fastest a chip can run', 'The most memory a chip can hold'], correct:0 },
+      { q:'Are today\'s chips near this limit?', a:['No. They use about a billion times more energy per operation', 'Yes, exactly at it', 'They are below it'], correct:0 },
+    ],
+    try:'Press Step and watch a bit being erased.' },
+
+  { id:'analog', scene:'analog', unit:'Unit 6 · New ways to compute', title:'Storing numbers as measurements, not digits',
+    goal:'explain what analog computing is and its main weakness.',
+    sections:[
+      { h:'The idea', t:'An ordinary computer stores every value as definite digits. An {analog} computer stores a value as a physical measurement, such as a voltage. It can do some maths directly in the physics, with no steps at all.' },
+      { h:'Why it is interesting', t:'Because the maths happens in the material itself, it can use much less energy and much less time for the kinds of maths used in AI.' },
+      { h:'The trade', t:'Measurements are never perfect, and they change with temperature and age. The answer is only as good as the measurement. This is why analog designs are used for AI maths, where small errors are acceptable, and not for keeping records.' },
+      { h:'Real examples', t:'IBM has published research on analog AI chips. Mythic sells a chip that uses analog methods. The panel lists published figures with sources.' },
+    ],
+    quiz:[
+      { q:'How does an analog computer store a value?', a:['As a physical measurement such as a voltage', 'As digits', 'As light'], correct:0 },
+      { q:'What is the main weakness of analog computing?', a:['Measurements are never perfect', 'It is too fast', 'It needs no power'], correct:0 },
+    ],
+    try:'Watch how a measurement stands for a number instead of digits.' },
+];

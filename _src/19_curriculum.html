@@ -1,0 +1,82 @@
+
+/* =====================================================================
+   CURRICULUM — lesson modules shown beside each 3D scene.
+   Lesson text lives in 20_lessons.html. This file draws the panel,
+   the glossary pop-ups, the quiz and the progress list.
+   ===================================================================== */
+const PROG_KEY = 'cgdc-progress';
+const prog = (() => {
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem(PROG_KEY) || '{}'); } catch (e) { d = {}; }
+  return {
+    get: k => !!d[k],
+    set: (k, on) => { d[k] = on; try { localStorage.setItem(PROG_KEY, JSON.stringify(d)); } catch (e) {} renderProgress(); },
+    count: () => LESSONS.filter(l => d[l.id]).length,
+    reset: () => { d = {}; try { localStorage.removeItem(PROG_KEY); } catch (e) {} renderProgress(); },
+  };
+})();
+
+/* lesson text uses {word} for glossary terms; turn each into a tappable definition */
+function glossary(text){
+  return esc(text).replace(/\{([a-z]+)\}/g, (m, k) => TERMS[k] ? `<span class="term" data-term="${k}">${k}</span>` : m);
+}
+
+function lessonPanel(l){
+  const secs = l.sections.map(s => `<h3>${esc(s.h)}</h3><p>${glossary(s.t)}</p>`).join('');
+  const quiz = l.quiz.map((q, i) => {
+    const opts = q.a.map((o, j) => `<button class="qz" data-i="${i}" data-j="${j}">${String.fromCharCode(65 + j)}. ${esc(o)}</button>`).join('');
+    return `<div class="q" data-correct="${q.correct}"><p>${esc(q.q)}</p><div class="qz-row">${opts}</div><p class="qz-msg"></p></div>`;
+  }).join('');
+  return `<div class="lesson" data-id="${l.id}">
+    <p class="l-unit">${esc(l.unit)}</p><h1>${esc(l.title)}</h1>
+    <p class="l-goal"><b>You will be able to:</b> ${esc(l.goal)}</p>
+    ${secs}
+    <div class="l-try"><b>Try it in the scene:</b> ${esc(l.try)}</div>
+    <h3>Check your understanding</h3>${quiz}
+    <div class="l-done"><button class="big-btn l-mark" data-id="${l.id}">${prog.get(l.id) ? 'Completed ✓ (click to undo)' : 'Mark as completed'}</button></div>
+  </div>`;
+}
+
+/* lesson list shown in the README: progress and jump buttons */
+function renderProgress(){
+  const el = $id('lesson-progress'); if (!el) return;
+  const done = prog.count();
+  el.innerHTML = `<p>${done} of ${LESSONS.length} lessons completed.</p>` +
+    LESSONS.map(l => `<button class="lsn ${prog.get(l.id) ? 'done' : ''}" data-lsn="${l.id}">${prog.get(l.id) ? '✓ ' : ''}${esc(l.unit)} · ${esc(l.title)}</button>`).join('') +
+    (done ? `<button class="lsn-reset" id="lsn-reset">Reset progress</button>` : '');
+}
+
+function openLesson(id){
+  const l = LESSONS.find(x => x.id === id); if (!l) return;
+  if (current && current.id !== l.scene) showScene(l.scene);
+  setPanel(lessonPanel(l));
+  $id('panel').classList.remove('closed');
+  if (window.innerWidth <= 900) $id('panel').scrollTop = 0;
+  $id('panel').scrollTop = 0;
+}
+
+function wireLessons(){
+  const panel = $id('panel');
+  panel.addEventListener('click', e => {
+    const term = e.target.closest('.term');
+    if (term){ const box = $id('glossary'); box.innerHTML = TERMS[term.dataset.term] || ''; box.classList.remove('hide');
+      box.style.left = Math.min(window.innerWidth - 290, Math.max(8, e.clientX - 140)) + 'px'; box.style.top = Math.max(8, e.clientY - 60) + 'px'; return; }
+    const qz = e.target.closest('.qz');
+    if (qz){
+      const q = qz.closest('.q');
+      q.querySelectorAll('.qz').forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = Number(qz.dataset.j) === Number(q.dataset.correct);
+      qz.classList.add(ok ? 'right' : 'wrong');
+      q.querySelector('.qz-msg').textContent = ok ? 'Correct.' : 'Not quite. The highlighted answer is the right one; read the section above and try again.';
+      if (!ok) q.querySelector(`.qz[data-j="${q.dataset.correct}"]`).classList.add('right');
+      return;
+    }
+    const mark = e.target.closest('.l-mark');
+    if (mark){ prog.set(mark.dataset.id, !prog.get(mark.dataset.id)); setPanel(lessonPanel(LESSONS.find(x => x.id === mark.dataset.id))); return; }
+    const lsn = e.target.closest('.lsn');
+    if (lsn) openLesson(lsn.dataset.lsn);
+    if (e.target.closest('#lsn-reset')) prog.reset();
+  });
+  $id('glossary').addEventListener('click', () => $id('glossary').classList.add('hide'));
+  document.addEventListener('click', e => { if (!e.target.closest('.term')) $id('glossary').classList.add('hide'); });
+}

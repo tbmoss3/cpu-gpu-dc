@@ -1,0 +1,42 @@
+
+/* =====================================================================
+   LESSONS — the curriculum text.
+   In lesson text, {word} marks a glossary term; it is shown as a
+   tappable definition. Hardware figures match the sourced data sheets
+   in 04_content.html.
+   ===================================================================== */
+const TERMS = {
+  bit: 'A single 0 or 1. Everything a computer stores or handles is a pattern of bits.',
+  byte: '8 bits. Enough for one keyboard character, or a number from 0 to 255.',
+  transistor: 'A tiny electronic switch. A modern chip holds billions of them, each on (1) or off (0).',
+  voltage: 'Electrical push, measured in volts. Higher voltage pushes current through harder.',
+  current: 'How much electricity is flowing, measured in amps.',
+  watt: 'Power: how fast energy is used. A 170 W chip uses 170 joules of energy every second.',
+  joule: 'A unit of energy. Lifting a small apple one metre takes about one joule.',
+  clock: 'The chip heartbeat. One tick is one step; 5 GHz means five billion ticks each second.',
+  core: 'One processing unit inside a processor chip. A 16-core chip has 16 working side by side.',
+  cache: 'A very small, very fast memory kept beside the processor, so it does not wait for RAM.',
+  bandwidth: 'How much data can move each second, like litres per second through a pipe.',
+  latency: 'How long one request takes to come back, even when the amount of data is tiny.',
+  bus: 'A group of wires shared by the parts that need to talk to each other.',
+  address: 'A number saying where a value is kept in memory, like a house number on a street.',
+  register: 'A tiny storage slot inside the processor that it can use immediately.',
+  instruction: 'One simple command for the processor, such as: add these two numbers.',
+  pixel: 'One dot of colour on a screen.',
+  matrix: 'A grid of numbers. Neural networks are built mostly from matrix multiplication.',
+  parameter: 'One adjustable number a neural network learns while training. Weights are parameters.',
+  token: 'A chunk of text, roughly a short word, that a language model reads or writes one at a time.',
+  electron: 'A tiny negatively charged particle. A flow of electrons is electric current.',
+  capacitor: 'Two plates that hold a small amount of charge, like a very tiny bucket.',
+  qubit: 'A quantum bit. It can be held in a blend of 0 and 1 until it is measured.',
+  superposition: 'A quantum bit holding a blend of 0 and 1 at the same time, until it is measured.',
+  entanglement: 'Two qubits linked so that measuring one instantly tells you about the other.',
+  photon: 'A single particle of light.',
+  energy: 'The ability to do work. It is never created or destroyed, only moved or changed in form.',
+  heat: 'Energy that has spread out and is hard to use again. A chip turns nearly all its electricity into heat.',
+  refresh: 'Reading and rewriting every memory cell so its charge does not leak away.',
+  interference: 'Waves adding where they match and cancelling where they differ. Quantum algorithms use this.',
+  analog: 'A value stored as a smoothly varying physical quantity, such as a voltage, instead of 0 or 1.',
+  spike: 'A brief pulse. Neuromorphic chips send data as spikes instead of clocked numbers.',
+  hbm: 'High Bandwidth Memory: memory stacked in the same package as the chip, so more data reaches it each second.',
+};

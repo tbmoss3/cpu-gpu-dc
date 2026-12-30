@@ -1,0 +1,58 @@
+
+const UNIT1 = [
+  { id:'overview', scene:'machine', unit:'Unit 1 · The computer', title:'What a computer is made of',
+    goal:'name the main parts of a computer and say what each one is for.',
+    sections:[
+      { h:'The idea', t:'A computer does one kind of thing: it follows instructions about numbers. For that it needs places to keep numbers, parts to move them, a part to work on them, and power to keep it running. Every part on the board does one of those jobs.' },
+      { h:'Switches become numbers', t:'A chip contains billions of {transistor}. A switch that is on stands for 1 and one that is off stands for 0. Chain enough switches together and you can add, compare and remember numbers. That is the whole foundation: nothing more than switches, in enormous numbers. A single 0 or 1 is a {bit}.' },
+      { h:'Why there are so many parts', t:'One chip that did everything would be slow at most jobs, so the work is split. One chip handles general tasks, one handles the same maths on millions of numbers at once, {cache} and memory hold numbers at different speeds, and storage keeps them when the power goes off.' },
+    ],
+    quiz:[
+      { q:'A bit is…', a:['A single 0 or 1', 'A small piece of a chip', 'A measure of speed'], correct:0 },
+      { q:'Roughly how many transistors does a modern processor hold?', a:['Thousands', 'Millions', 'Billions'], correct:2 },
+    ],
+    try:'Click any part of the board. Its data sheet opens on the right.' },
+
+  { id:'cpu', scene:'machine', unit:'Unit 1 · The computer', title:'The processor: where instructions run',
+    goal:'describe the four steps every instruction goes through.',
+    sections:[
+      { h:'The idea', t:'The processor (CPU) takes one {instruction} at a time and carries it out. It never thinks ahead. It fetches, works and repeats, billions of times each second.' },
+      { h:'The four steps', t:'Every instruction runs the same loop. Fetch: get the next instruction from memory. Decode: work out what it is asking. Execute: do the maths or the move. Write back: store the answer. The Von Neumann cycle scene shows this one step at a time.' },
+      { h:'Speed and heat', t:'The {clock} sets the pace. The AMD Ryzen 9 9950X runs at up to 5.7 GHz, which is 5.7 billion ticks per second, on 16 {core} units, and is rated for 170 {watt}. You can check these figures in the CPU data sheet: click the chip under the cooler.' },
+      { h:'Caches: the shortcut', t:'Each core keeps a tiny memory called a {cache} beside it. A value found there is ready almost at once. One that must come from RAM takes much longer. This is why where the data is matters as much as how fast the chip is.' },
+      { h:'Why not just make it faster', t:'More speed costs more power and produces more heat. Chipmakers now add more cores instead of making one core much faster, because cooling a faster single core becomes too difficult.' },
+    ],
+    quiz:[
+      { q:'Put the four steps in order.', a:['Fetch, decode, execute, write back', 'Decode, fetch, execute, write back', 'Execute, fetch, decode, write back'], correct:0 },
+      { q:'Why does a core keep a small cache beside it?', a:['Because RAM is much slower to reach', 'To keep data safe when power fails', 'Because RAM is too expensive'], correct:0 },
+    ],
+    try:'Open the Von Neumann cycle tab. Press Step and watch the four stages of one instruction.' },
+
+  { id:'memory', scene:'machine', unit:'Unit 1 · The computer', title:'Memory: the fast, forgetful scratchpad',
+    goal:'explain why a computer needs both memory and storage, and why they are different.',
+    sections:[
+      { h:'The idea', t:'Memory (RAM) is where the computer keeps what it is working on right now. It is fast, and it forgets everything when the power goes off.' },
+      { h:'How one bit is stored', t:'Each {bit} is kept as a small electric charge on a {capacitor}. The charge slowly leaks away, so every cell must be read and rewritten many times each second. This is called {refresh}, and it is why memory needs constant power.' },
+      { h:'Why not use storage for everything', t:'Storage (drives) keeps data with no power but is much slower to reach. The processor works from memory because it would otherwise spend most of its time waiting.' },
+      { h:'How fast', t:'The memory used in this PC is called DDR5. Used with the Ryzen 9 9950X it moves up to 89.6 gigabytes each second at its rated speed. Click the green memory sticks for the data sheet.' },
+    ],
+    quiz:[
+      { q:'Why does memory need power all the time?', a:['Because its charge leaks away and must be refreshed', 'Because it is too cold without power', 'Because it is magnetic'], correct:0 },
+      { q:'Which keeps data when the power is off?', a:['Storage (drives)', 'Memory (RAM)', 'The processor'], correct:0 },
+    ],
+    try:'Click the green memory sticks. Watch the small pulse: that is the refresh cycle.' },
+
+  { id:'storage', scene:'machine', unit:'Unit 1 · The computer', title:'Storage: keeping data with no power',
+    goal:'explain how a solid-state drive and a hard disk each store a bit.',
+    sections:[
+      { h:'The idea', t:'Storage keeps your files when the power is off. The two kinds work in completely different ways.' },
+      { h:'Solid-state drive (SSD)', t:'An SSD has no moving parts. It traps {electron} in tiny cells. A trapped charge means one value, an empty cell means the other. The charge stays put with no power at all.' },
+      { h:'Hard disk drive (HDD)', t:'A hard disk stores data as magnetised patches on spinning discs. An arm with a read head flies just above the surface to read and write. Finding data means moving the arm and waiting for the disc to turn.' },
+      { h:'How they compare', t:'A hard disk is the cheapest storage for each terabyte, so archives and backups still use it. A solid-state drive reaches data far faster, so it is used for the system and programs. This drive, a Samsung 990 PRO, reads at up to 7,450 megabytes per second. That figure and the source are in its data sheet: click the small board without moving parts.' },
+    ],
+    quiz:[
+      { q:'Which drive has no moving parts?', a:['The solid-state drive', 'The hard disk', 'Both have moving parts'], correct:0 },
+      { q:'Why do archives still use hard disks?', a:['Because they cost less for each terabyte', 'Because they are faster', 'Because they are quieter'], correct:0 },
+    ],
+    try:'Click the drive with the spinning discs, then the smaller solid-state drive.' },
+];

@@ -80,6 +80,28 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 #panel .lead{font-size:15.5px;color:var(--ink)}
 #panel ul{margin:8px 0 8px 18px;color:#c6cfda;font-size:14.5px}
 #panel li{margin:4px 0}
+/* ---- lessons ---- */
+#panel .l-unit{color:var(--accent);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin:0}
+#panel .l-goal{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-size:14px}
+#panel .lesson h3{font-size:15px;margin:18px 0 4px;font-weight:700}
+#panel .lesson p{font-size:15px;line-height:1.6}
+#panel .term{color:var(--accent2);border-bottom:1px dotted var(--accent2);cursor:help}
+#panel .l-try{border-left:3px solid var(--accent);padding:8px 12px;margin:18px 0;font-size:14px;color:#c6cfda;background:var(--panel2);border-radius:0 var(--r) var(--r) 0}
+#panel .q{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r)}
+#panel .q p{margin:0 0 8px;color:var(--ink);font-weight:600}
+#panel .qz{display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+#panel .qz:hover{border-color:var(--accent2)}
+#panel .qz.right{border-color:var(--accent);background:rgba(94,225,160,.14)}
+#panel .qz.wrong{border-color:var(--hot);background:rgba(255,107,94,.12)}
+#panel .qz-msg{min-height:1.2em;margin:6px 0 0!important;font-size:13px;color:#c6cfda}
+#panel .l-done{margin:18px 0 6px}
+#lesson-progress button{display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer}
+#lesson-progress button.done{border-color:var(--accent);color:var(--accent)}
+#lesson-progress button.lsn-reset{color:var(--hot);border-style:dashed}
+#glossary{position:fixed;max-width:270px;padding:10px 12px;border-radius:8px;background:#101821;border:1px solid var(--accent2);color:var(--ink);font-size:13.5px;line-height:1.45;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#glossary b{color:var(--accent2)}
+#glossary.hide{display:none}
+
 #panel code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:var(--panel2);padding:1px 5px;border-radius:4px}
 .spec{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
 .spec td{padding:6px 0;border-bottom:1px solid #1a212b;vertical-align:top}
@@ -201,6 +223,7 @@ kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);b
       <div class="nav"><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-prev">‹ Back</button><span class="n"></span><button class="btn ghost-btn" style="width:auto;margin:0;padding:7px 12px" id="tour-next">Next ›</button></div>
     </div>
     <div id="tip"></div>
+    <div id="glossary" class="ov hide" role="tooltip"></div>
     <div id="hint"></div>
   </main>
   <aside id="panel" aria-live="polite"></aside>
@@ -214,12 +237,19 @@ kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);b
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /* ---------- basic setup ---------- */
 const $ = s => document.querySelector(s);
 const canvas = $('#c3d');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+/* realistic look: soft shadows, film-style tone mapping, correct colour output */
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+/* cheap on phones: a smaller shadow map and fewer shadow-casting lights are enough here */
+const isSmall = Math.min(innerWidth, innerHeight) < 640;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
 camera.position.set(14, 10, 18);
@@ -235,13 +265,42 @@ function resize(){
 addEventListener('resize', resize);
 
 /* ---------- lighting ---------- */
-scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x101418, 0.9));
-const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(8, 14, 10); scene.add(key);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x242a33, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(8, 14, 10); scene.add(key);
+/* the key light casts soft shadows onto the board so parts sit on it instead of floating */
+key.castShadow = true;
+key.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
+key.shadow.camera.left = -20; key.shadow.camera.right = 20; key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
+key.shadow.camera.near = 1; key.shadow.camera.far = 60; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
 const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
+/* reflections: a generated studio environment, so metal and glass reflect something without loading any file */
+{
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 24, 40), new THREE.MeshBasicMaterial({color:0x6a7688, side:THREE.BackSide}));
+  env.add(room);
+  const strip = (w, h, x, y, z, ry, c) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:c})); p.position.set(x, y, z); p.rotation.y = ry; env.add(p); };
+  strip(22, 5, 0, 11.6, 0, Math.PI, 0xffffff);            /* ceiling light panel */
+  strip(14, 4, 0, 2, -19.6, 0, 0x4a5f8a);                 /* cool wall */
+  strip(14, 4, 19.6, 2, 0, -Math.PI / 2, 0x8a7a5a);       /* warm wall */
+  strip(9, 3, -19.6, 5, 4, Math.PI / 2, 0x9fb4d8);         /* side window */
+  strip(12, 7, 0, 4, -19.6, 0, 0xf2f7ff);                /* broad front panel: gives metal a bright band to reflect */
+  strip(12, 7, 0, 4, 19.6, Math.PI, 0xf2f7ff);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(env, 0, .1).texture; pmrem.dispose();
+}
+/* the graphics hardware name, reported for the performance notes in the site's README */
+const gl = renderer.getContext();
+const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+const gpuString = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+
 const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
+/* a warm accent light from the front-left picks out edges and gives the metal something bright to catch */
+const rim = new THREE.DirectionalLight(0xffe2c0, 1.25); rim.position.set(-12, 9, 14); scene.add(rim);
+/* the studio floor is drawn beneath the grid and stays for every scene; it takes the parts' shadows */
+scene.add(studioFloor());
 
 /* ---------- colors ---------- */
-const C = { pcb:0x0d3b2e, pcbDark:0x0a2e24, gold:0xd9a441, silver:0xb9c2cc, dark:0x1b222c, black:0x0e1218,
+const C = { red:0xd8443c, pcb:0x0d3b2e, pcbDark:0x0a2e24, gold:0xd9a441, silver:0xb9c2cc, dark:0x1b222c, black:0x0e1218,
   silicon:0x2b3a55, die:0x3a4f78, green:0x5ee1a0, blue:0x6fb3ff, warn:0xffb454, hot:0xff6b5e, violet:0xa98bff,
   copper:0xc77b3a, plastic:0x11161d, ram:0x1d6b3a, white:0xe8edf3, grey:0x3a4454, teal:0x2fd6c0 };
 
@@ -341,6 +400,17 @@ function heatParticles(parent, pts, n = 30, {size=.09, speed=.35} = {}){
   return inst;
 }
 function addScene(def){ scenes.push(def); return def; }
+/* every part casts and receives shadows so it sits on the board instead of floating */
+function setShadows(o){ o.traverse(m => {
+  if (m.isMesh && !m.isSprite && !m.isInstancedMesh){ m.castShadow = true; m.receiveShadow = true; }
+  /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
+  if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;
+  /* dark, nearly non-reflective parts read as flat silhouettes; a little reflection gives them an outline of light */
+  if (m.isMesh && m.material && m.material.metalness !== undefined && m.material.metalness < .5 && m.material.color){
+    const c = m.material.color; const lum = .2126 * c.r + .7152 * c.g + .0722 * c.b;
+    if (lum < .12) m.material.envMapIntensity = Math.max(m.material.envMapIntensity || 1, 1.6);
+  }
+}); return o; }
 function clearWorld(){
   if (world){ scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m.dispose()); } }); }
   world = new THREE.Group(); scene.add(world);
@@ -360,9 +430,38 @@ function loop(){
     camera.position.lerpVectors(camAnim.from.p, camAnim.to.p, k); controls.target.lerpVectors(camAnim.from.t, camAnim.to.t, k); }
   tick(dt, t); controls.update(); renderer.render(scene, camera); frames++;
 }
-window.__cgdc = { frames: () => frames, scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
+window.__cgdc = { frames: () => frames, renderer, gpu: () => gpuString, slowGraphics: () => slowGraphics,readme: () => readme(), showScene: id => showScene(id), lessons: () => LESSONS, openLesson: id => openLesson(id), progCount: () => prog.count(), progSet: (id, v) => prog.set(id, v), scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
 addEventListener('error', e => window.__cgdc.errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.reason)));
+
+/* ===== 03c_env.html ===== */
+
+/* =====================================================================
+   STAGE — the surface every scene sits on, and the ground shadow.
+   Parts look real partly because they have something believable to stand on.
+   ===================================================================== */
+
+/* a large, softly lit studio floor. It is lit like a photo backdrop:
+   bright where the parts are, fading to the dark page colour at the edges,
+   so dark parts keep a visible silhouette instead of melting into the page. */
+function studioFloor(size = 90){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 8, 128, 128, 128);
+  grad.addColorStop(0, '#5c6b80'); grad.addColorStop(.42, '#3a4558'); grad.addColorStop(.78, '#1b2230'); grad.addColorStop(1, '#0a0d13');
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  /* The floor is drawn in two layers, because it covers most of the screen and lighting it per pixel
+     is the single most expensive thing in the scene:
+       1. an unlit gradient backdrop (cheap), and
+       2. a transparent shadow-only layer on top that darkens where the parts' shadows fall. */
+  const m = new THREE.Group(); m.name = 'studioFloor';
+  const back = new THREE.Mesh(new THREE.CircleGeometry(size, 72), new THREE.MeshBasicMaterial({map:tex}));
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(size, 72), new THREE.ShadowMaterial({color:0x000000, opacity:.5}));
+  shade.receiveShadow = true;
+  back.rotation.x = shade.rotation.x = -Math.PI / 2; shade.position.y = .01;
+  m.add(back, shade);
+  return m;
+}
 
 /* ===== 04_content.html ===== */
 
@@ -499,6 +598,7 @@ const DS = {
    ===================================================================== */
 const M = {
   std: (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:o.r ?? .55, metalness:o.m ?? .2, ...o.x}),
+  /* metal: a mid grey with the published roughness, so it reads as metal with or without reflections */
   metal: (c) => new THREE.MeshStandardMaterial({color:c, roughness:.35, metalness:.85}),
   glow: (c, o={}) => new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:o.i ?? .9, roughness:.4, metalness:.1}),
   glass: (c, o={}) => new THREE.MeshStandardMaterial({color:c, transparent:true, opacity:o.o ?? .35, roughness:.15, metalness:.1}),
@@ -513,12 +613,20 @@ function group(x=0, y=0, z=0){ const g = new THREE.Group(); g.position.set(x, y,
 function packetStream(parent, pts, {color=C.green, n=14, speed=1.2, size=.14, loop=true} = {}){
   const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
   const geo = new THREE.SphereGeometry(size, 8, 8); const mat = M.glow(color, {i:1.4});
-  const inst = new THREE.InstancedMesh(geo, mat, n); inst.frustumCulled = false; parent.add(inst);
+  const inst = new THREE.InstancedMesh(geo, mat, n); inst.frustumCulled = false; inst.castShadow = false; parent.add(inst);
+  /* a soft halo behind each packet so moving data reads from a distance */
+  const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(size * 2.6, 8, 8),
+    new THREE.MeshBasicMaterial({color, transparent:true, opacity:.16, depthWrite:false}), n);
+  halo.frustumCulled = false; halo.renderOrder = 2; parent.add(halo);
   const off = Array.from({length:n}, (_, i) => i / n); const d = new THREE.Object3D();
-  const api = { on:true, speed, set color(c){ mat.color.set(c); mat.emissive.set(c); } };
-  updaters.push((dt) => { if (!api.on) { inst.visible = false; return; } inst.visible = true;
-    for (let i = 0; i < n; i++){ off[i] = (off[i] + dt * speed * 0.25) % 1; const p = curve.getPointAt(loop ? off[i] : Math.min(off[i], 1)); d.position.copy(p); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }
-    inst.instanceMatrix.needsUpdate = true; });
+  const api = { on:true, speed, set color(c){ mat.color.set(c); mat.emissive.set(c); halo.material.color.set(c); } };
+  const at = i => curve.getPointAt(loop ? off[i] : Math.min(off[i], 1));
+  updaters.push((dt) => {
+    inst.visible = halo.visible = api.on;
+    if (!api.on) return;
+    for (let i = 0; i < n; i++){ off[i] = (off[i] + dt * speed * 0.25) % 1; d.position.copy(at(i)); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); halo.setMatrixAt(i, d.matrix); }
+    inst.instanceMatrix.needsUpdate = true; halo.instanceMatrix.needsUpdate = true;
+  });
   return api;
 }
 /* a straight glowing "wire" */
@@ -530,12 +638,100 @@ function wire(parent, a, b, color=C.grey, r=.03){
 /* pulsing emissive helper */
 function pulse(mesh, base=.2, peak=1.6, hz=1){ updaters.push((dt, t) => { const k = (Math.sin(t * hz * Math.PI * 2) + 1) / 2; mesh.material.emissiveIntensity = base + (peak - base) * k; }); }
 
-/* fan: spins */
+/* fan: spins. Nine pitched blades inside a ring, closer to a real axial fan than flat paddles. */
 function fan(parent, r, x, y, z, {color=C.grey, rpm=18, axis='z'} = {}){
   const g = group(x, y, z); const hub = cyl(r*.22, r*.22, r*.3, M.metal(C.silver), 0, 0, 0); if (axis==='z') hub.rotation.x = Math.PI/2; g.add(hub);
-  for (let i = 0; i < 7; i++){ const b = box(r*1.5, r*.42, r*.06, M.std(color, {r:.6}), 0, 0, 0); b.rotation.z = i / 7 * Math.PI * 2; b.rotation.x = .5; g.add(b); }
+  for (let i = 0; i < 9; i++){
+    const b = box(r*1.42, r*.44, r*.05, M.std(color, {r:.6}), r*.86, 0, 0);
+    b.rotation.z = i / 9 * Math.PI * 2; b.rotation.x = .55; g.add(b);
+  }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r*.06, 8, 32), M.metal(C.dark)); if (axis==='z') ring.rotation.x = 0; g.add(ring);
   updaters.push((dt) => { g.rotation.z += dt * rpm; }); parent.add(g); return g;
+}
+
+/* ===== 05c_detail.html ===== */
+
+/* =====================================================================
+   DETAIL — textures and shapes drawn in the browser (no files to load).
+   They add the small features that make parts read as real hardware.
+   ===================================================================== */
+function seeded(seed){ let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function canvasTex(cv){
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/* a circuit board surface: traces with 45-degree corners, solder pads, printed labels, screw holes */
+function pcbTexture({base='#0d3b2e', trace='#c9a24a', w=1024, seed=7}={}){
+  const rnd = seeded(seed);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 46; i++){
+    const y0 = rnd() * w, x0 = rnd() * w, len = 120 + rnd() * 420;
+    const dir = rnd() < .5 ? 1 : -1, jog = dir * (18 + rnd() * 40);
+    g.strokeStyle = trace; g.globalAlpha = .5 + rnd() * .3; g.lineWidth = 1.6 + rnd() * 1.8;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len * .55, y0); g.lineTo(x0 + len * .55 + jog, y0 + jog); g.lineTo(x0 + len + jog, y0 + jog); g.stroke();
+    g.globalAlpha = .95; g.fillStyle = trace;
+    g.beginPath(); g.arc(x0, y0, 4.5, 0, 7); g.fill();
+    g.beginPath(); g.arc(x0 + len + jog, y0 + jog, 4.5, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  for (let k = 0; k < 70; k++){
+    const x = rnd() * w, y = rnd() * w, n = 2 + Math.floor(rnd() * 5);
+    g.fillStyle = trace;
+    for (let j = 0; j < n; j++){ g.fillRect(x + j * 9, y, 5, 5); g.fillRect(x + j * 9, y + 15, 5, 5); }
+    g.fillStyle = '#15181e'; g.fillRect(x - 2, y + 5, n * 9, 10);
+  }
+  g.fillStyle = 'rgba(235,240,246,.78)'; g.font = '600 13px ui-monospace,monospace';
+  for (let k = 0; k < 34; k++) g.fillText((k % 3 === 0 ? 'U' : k % 3 === 1 ? 'R' : 'C') + Math.floor(rnd() * 900 + 10), rnd() * (w - 60), rnd() * (w - 20));
+  g.font = '600 15px ui-monospace,monospace'; g.fillText('REV 1.3', w - 92, w - 20);
+  for (const [x, y] of [[34, 34], [w - 34, 34], [34, w - 34], [w - 34, w - 34]]){
+    g.strokeStyle = 'rgba(201,162,74,.95)'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke();
+    g.fillStyle = '#06080b'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
+  }
+  return canvasTex(cv);
+}
+
+/* brushed metal: fine lines that catch the light, for heat sinks and drive platters */
+function brushedTexture(color='#b9c2cc', w=512){
+  const rnd = seeded(11);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 2600; i++){
+    g.strokeStyle = `rgba(${rnd() < .5 ? '255,255,255' : '0,0,0'},${.03 + rnd() * .06})`;
+    g.lineWidth = 1; const y = rnd() * w;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  }
+  return canvasTex(cv);
+}
+
+/* a silicon die seen under the lid: blocks of logic, like a real die photograph */
+function dieTexture(w=512){
+  const rnd = seeded(3);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#3b4d72'; g.fillRect(0, 0, w, w);
+  const cols = 8, cell = w / cols;
+  for (let r = 0; r < cols; r++) for (let c = 0; c < cols; c++){
+    const t = rnd();
+    g.fillStyle = t < .18 ? '#8fa3c4' : t < .3 ? '#5b6f95' : t < .42 ? '#2c3a58' : '#45587e';
+    g.fillRect(c * cell + 3, r * cell + 3, cell - 6, cell - 6);
+  }
+  for (let i = 0; i < 500; i++){
+    g.fillStyle = `rgba(230,238,250,${.05 + rnd() * .12})`;
+    g.fillRect(rnd() * w, rnd() * w, 2, 2 + rnd() * 8);
+  }
+  return canvasTex(cv);
+}
+
+/* a box with softly rounded edges: the highlight along a rounded edge is a large part of why things look solid */
+const _rbox = new Map();
+function rbox(w, h, d, mat, x=0, y=0, z=0, r=0.05){
+  const k = `${w}|${h}|${d}|${r}`;
+  let geo = _rbox.get(k);
+  if (!geo){ geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)); _rbox.set(k, geo); }
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m;
 }
 
 /* ===== 06_phase1.html ===== */
@@ -558,7 +754,9 @@ function buildMachine(){
 
   /* ---- motherboard ---- */
   const boardG = group(); world.add(boardG);
-  boardG.add(box(24, .3, 19, M.std(C.pcb, {r:.7, m:.1}), 0, 0, 0));
+  /* circuit-board surface drawn with traces, pads and printed labels, as on a real board */
+  const pcbMat = new THREE.MeshStandardMaterial({map:pcbTexture(), roughness:.62, metalness:.25});
+  boardG.add(rbox(24, .3, 19, pcbMat, 0, 0, 0, .08));
   // bus traces
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, -6.6 + i*.2], [10, .2, -6.6 + i*.2], C.gold, .022);
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, 5.2 + i*.2], [10, .2, 5.2 + i*.2], C.gold, .022);
@@ -574,12 +772,15 @@ function buildMachine(){
   cpuG.add(box(3.7, .1, 3.7, M.metal(C.gold), 0, .2, 0));
   cpuG.add(box(3.3, .16, 3.3, M.std(C.plastic, {r:.5}), 0, .33, 0));
   const die = box(1.7, .08, 1.7, M.std(C.die, {r:.3, m:.6}), 0, .44, 0); cpuG.add(die);
-  const ihs = box(2.7, .16, 2.7, M.metal(C.silver), 0, .56, 0); cpuG.add(ihs);
+  const ihs = rbox(2.7, .16, 2.7, new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.2, metalness:1}), 0, .56, 0, .05); cpuG.add(ihs);
+  /* the lid is lifted a little to one side so the die underneath can be seen */
+  ihs.position.x = 1.9; ihs.rotation.z = .04;
   register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', 0, 1.0, 2.3);
   // cooler
   const cooler = group(-4.5, 0, -3); world.add(cooler);
   cooler.add(cyl(1.45, 1.45, .22, M.metal(C.copper), 0, .82, 0));
-  for (let i = 0; i < 13; i++) cooler.add(box(2.5, 1.05, .07, M.metal(C.silver), 0, 1.5, -1.25 + i*.21));
+  const finMat = new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.18, metalness:1});
+  for (let i = 0; i < 13; i++) cooler.add(rbox(2.5, 1.05, .07, finMat, 0, 1.5, -1.25 + i*.21, .02));
   cooler.add(cyl(.42, .42, .18, M.std(C.dark), 0, 2.15, 0));
   fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9});
   register(cooler, DS.cooling); addLabel(cooler, 'Cooling', 0, 3.3, 0);
@@ -605,7 +806,9 @@ function buildMachine(){
 
   /* ---- GPU ---- */
   const gpuG = group(1.5, 0, 3.6); world.add(gpuG);
-  gpuG.add(box(13, .9, 3.4, M.std(C.black, {r:.5}), 0, .75, 0));            // shroud
+  gpuG.add(rbox(13, .9, 3.4, M.std(C.black, {r:.42, m:.5}), 0, .75, 0, .12));   // shroud with softly rounded corners
+  /* a thin bright strip along the card edge, the kind of accent real cards carry */
+  gpuG.add(box(12.2, .05, .06, M.glow(C.teal, {i:.8}), 0, 1.21, -1.66));
   const gpuDie = box(2.2, .06, 2.2, M.std(C.die, {r:.3, m:.6}), -1.2, 1.22, 0); gpuG.add(gpuDie);
   for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, 1.0));  // VRAM
   for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, -1.0));
@@ -631,7 +834,8 @@ function buildMachine(){
   const hddG = group(8.2, 0, 4.5); world.add(hddG);
   hddG.add(box(5, .8, 7.2, M.metal(C.grey), 0, .5, 0));
   const platters = group(0, .75, 0); hddG.add(platters);
-  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, M.metal(C.silver), 0, i*.3, 0, 48));
+  const platterMat = new THREE.MeshStandardMaterial({color:0xe6ebf2, roughness:.15, metalness:1});
+  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, platterMat, 0, i*.3, 0, 64));
   const arm = group(2.1, 1.0, 0); hddG.add(arm);
   arm.add(box(2.2, .06, .35, M.metal(C.copper), -1.1, 0, 0));
   arm.add(box(.5, .08, .18, M.std(C.black), -2.2, 0, 0));
@@ -740,6 +944,7 @@ function showScene(id){
   /* on narrow screens the tab row scrolls sideways; bring the chosen tab into view */
   const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
   s.build();
+  setShadows(world);   /* realistic look: everything in the new scene casts and receives shadows */
   setPanel(s.panel());
 }
 function buildTabs(){
@@ -768,6 +973,9 @@ function readme(){
   <li><b>Reversible and thermodynamic:</b> Landauer's limit. Research; chips today are far above it.</li>
   <li><b>Analog and bio-inspired:</b> Mythic M1. Samples are available.</li></ul>
   <p>The animations in these scenes are illustrative and are tagged ${sim()}. The comparison table shows a number only where the maker published one. Most cells say "not published" because no comparable figure exists.</p>
+  <h2 id="lessons-h">Lessons</h2>
+  <p>Nineteen short lessons in six units. Each one explains one idea in plain language, points you at the part or scene it describes, and ends with two quick questions. Progress is saved in this browser only.</p>
+  <div id="lesson-progress"></div>
   <h2>Guided tour</h2>
   <button class="big-btn" id="rm-tour">Start the guided tour</button>
   <h2>Accuracy notes</h2><ul>
@@ -776,6 +984,7 @@ function readme(){
   <li>Data center power and cooling figures are vendor-published values for NVIDIA GB200 NVL72; your facility will differ.</li></ul>
   <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · No build step · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
   $id('rm-tour').onclick = () => startTour();
+  renderProgress();
 }
 function startTour(){ showScene('machine'); setTimeout(() => current.tour && current.tour(), 400); }
 
@@ -1631,12 +1840,439 @@ addScene({ id:'dashboard', label:'Compare', phase:'Phase 3 · Comparing the appr
     { t:'Published numbers', x:'Only three approaches have maker-published energy or throughput figures. The honest answer for the rest is "not published".', cam:[[6, 5, 9], [3, 1, 0]] },
   ]); } });
 
+/* ===== 19_curriculum.html ===== */
+
+/* =====================================================================
+   CURRICULUM — lesson modules shown beside each 3D scene.
+   Lesson text lives in 20_lessons.html. This file draws the panel,
+   the glossary pop-ups, the quiz and the progress list.
+   ===================================================================== */
+const PROG_KEY = 'cgdc-progress';
+const prog = (() => {
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem(PROG_KEY) || '{}'); } catch (e) { d = {}; }
+  return {
+    get: k => !!d[k],
+    set: (k, on) => { d[k] = on; try { localStorage.setItem(PROG_KEY, JSON.stringify(d)); } catch (e) {} renderProgress(); },
+    count: () => LESSONS.filter(l => d[l.id]).length,
+    reset: () => { d = {}; try { localStorage.removeItem(PROG_KEY); } catch (e) {} renderProgress(); },
+  };
+})();
+
+/* lesson text uses {word} for glossary terms; turn each into a tappable definition */
+function glossary(text){
+  return esc(text).replace(/\{([a-z]+)\}/g, (m, k) => TERMS[k] ? `<span class="term" data-term="${k}">${k}</span>` : m);
+}
+
+function lessonPanel(l){
+  const secs = l.sections.map(s => `<h3>${esc(s.h)}</h3><p>${glossary(s.t)}</p>`).join('');
+  const quiz = l.quiz.map((q, i) => {
+    const opts = q.a.map((o, j) => `<button class="qz" data-i="${i}" data-j="${j}">${String.fromCharCode(65 + j)}. ${esc(o)}</button>`).join('');
+    return `<div class="q" data-correct="${q.correct}"><p>${esc(q.q)}</p><div class="qz-row">${opts}</div><p class="qz-msg"></p></div>`;
+  }).join('');
+  return `<div class="lesson" data-id="${l.id}">
+    <p class="l-unit">${esc(l.unit)}</p><h1>${esc(l.title)}</h1>
+    <p class="l-goal"><b>You will be able to:</b> ${esc(l.goal)}</p>
+    ${secs}
+    <div class="l-try"><b>Try it in the scene:</b> ${esc(l.try)}</div>
+    <h3>Check your understanding</h3>${quiz}
+    <div class="l-done"><button class="big-btn l-mark" data-id="${l.id}">${prog.get(l.id) ? 'Completed ✓ (click to undo)' : 'Mark as completed'}</button></div>
+  </div>`;
+}
+
+/* lesson list shown in the README: progress and jump buttons */
+function renderProgress(){
+  const el = $id('lesson-progress'); if (!el) return;
+  const done = prog.count();
+  el.innerHTML = `<p>${done} of ${LESSONS.length} lessons completed.</p>` +
+    LESSONS.map(l => `<button class="lsn ${prog.get(l.id) ? 'done' : ''}" data-lsn="${l.id}">${prog.get(l.id) ? '✓ ' : ''}${esc(l.unit)} · ${esc(l.title)}</button>`).join('') +
+    (done ? `<button class="lsn-reset" id="lsn-reset">Reset progress</button>` : '');
+}
+
+function openLesson(id){
+  const l = LESSONS.find(x => x.id === id); if (!l) return;
+  if (current && current.id !== l.scene) showScene(l.scene);
+  setPanel(lessonPanel(l));
+  $id('panel').classList.remove('closed');
+  if (window.innerWidth <= 900) $id('panel').scrollTop = 0;
+  $id('panel').scrollTop = 0;
+}
+
+function wireLessons(){
+  const panel = $id('panel');
+  panel.addEventListener('click', e => {
+    const term = e.target.closest('.term');
+    if (term){ const box = $id('glossary'); box.innerHTML = TERMS[term.dataset.term] || ''; box.classList.remove('hide');
+      box.style.left = Math.min(window.innerWidth - 290, Math.max(8, e.clientX - 140)) + 'px'; box.style.top = Math.max(8, e.clientY - 60) + 'px'; return; }
+    const qz = e.target.closest('.qz');
+    if (qz){
+      const q = qz.closest('.q');
+      q.querySelectorAll('.qz').forEach(b => b.classList.remove('right', 'wrong'));
+      const ok = Number(qz.dataset.j) === Number(q.dataset.correct);
+      qz.classList.add(ok ? 'right' : 'wrong');
+      q.querySelector('.qz-msg').textContent = ok ? 'Correct.' : 'Not quite. The highlighted answer is the right one; read the section above and try again.';
+      if (!ok) q.querySelector(`.qz[data-j="${q.dataset.correct}"]`).classList.add('right');
+      return;
+    }
+    const mark = e.target.closest('.l-mark');
+    if (mark){ prog.set(mark.dataset.id, !prog.get(mark.dataset.id)); setPanel(lessonPanel(LESSONS.find(x => x.id === mark.dataset.id))); return; }
+    const lsn = e.target.closest('.lsn');
+    if (lsn) openLesson(lsn.dataset.lsn);
+    if (e.target.closest('#lsn-reset')) prog.reset();
+  });
+  $id('glossary').addEventListener('click', () => $id('glossary').classList.add('hide'));
+  document.addEventListener('click', e => { if (!e.target.closest('.term')) $id('glossary').classList.add('hide'); });
+}
+
+/* ===== 20_lessons.html ===== */
+
+/* =====================================================================
+   LESSONS — the curriculum text.
+   In lesson text, {word} marks a glossary term; it is shown as a
+   tappable definition. Hardware figures match the sourced data sheets
+   in 04_content.html.
+   ===================================================================== */
+const TERMS = {
+  bit: 'A single 0 or 1. Everything a computer stores or handles is a pattern of bits.',
+  byte: '8 bits. Enough for one keyboard character, or a number from 0 to 255.',
+  transistor: 'A tiny electronic switch. A modern chip holds billions of them, each on (1) or off (0).',
+  voltage: 'Electrical push, measured in volts. Higher voltage pushes current through harder.',
+  current: 'How much electricity is flowing, measured in amps.',
+  watt: 'Power: how fast energy is used. A 170 W chip uses 170 joules of energy every second.',
+  joule: 'A unit of energy. Lifting a small apple one metre takes about one joule.',
+  clock: 'The chip heartbeat. One tick is one step; 5 GHz means five billion ticks each second.',
+  core: 'One processing unit inside a processor chip. A 16-core chip has 16 working side by side.',
+  cache: 'A very small, very fast memory kept beside the processor, so it does not wait for RAM.',
+  bandwidth: 'How much data can move each second, like litres per second through a pipe.',
+  latency: 'How long one request takes to come back, even when the amount of data is tiny.',
+  bus: 'A group of wires shared by the parts that need to talk to each other.',
+  address: 'A number saying where a value is kept in memory, like a house number on a street.',
+  register: 'A tiny storage slot inside the processor that it can use immediately.',
+  instruction: 'One simple command for the processor, such as: add these two numbers.',
+  pixel: 'One dot of colour on a screen.',
+  matrix: 'A grid of numbers. Neural networks are built mostly from matrix multiplication.',
+  parameter: 'One adjustable number a neural network learns while training. Weights are parameters.',
+  token: 'A chunk of text, roughly a short word, that a language model reads or writes one at a time.',
+  electron: 'A tiny negatively charged particle. A flow of electrons is electric current.',
+  capacitor: 'Two plates that hold a small amount of charge, like a very tiny bucket.',
+  qubit: 'A quantum bit. It can be held in a blend of 0 and 1 until it is measured.',
+  superposition: 'A quantum bit holding a blend of 0 and 1 at the same time, until it is measured.',
+  entanglement: 'Two qubits linked so that measuring one instantly tells you about the other.',
+  photon: 'A single particle of light.',
+  energy: 'The ability to do work. It is never created or destroyed, only moved or changed in form.',
+  heat: 'Energy that has spread out and is hard to use again. A chip turns nearly all its electricity into heat.',
+  refresh: 'Reading and rewriting every memory cell so its charge does not leak away.',
+  interference: 'Waves adding where they match and cancelling where they differ. Quantum algorithms use this.',
+  analog: 'A value stored as a smoothly varying physical quantity, such as a voltage, instead of 0 or 1.',
+  spike: 'A brief pulse. Neuromorphic chips send data as spikes instead of clocked numbers.',
+  hbm: 'High Bandwidth Memory: memory stacked in the same package as the chip, so more data reaches it each second.',
+};
+
+/* ===== 20a_unit1.html ===== */
+
+const UNIT1 = [
+  { id:'overview', scene:'machine', unit:'Unit 1 · The computer', title:'What a computer is made of',
+    goal:'name the main parts of a computer and say what each one is for.',
+    sections:[
+      { h:'The idea', t:'A computer does one kind of thing: it follows instructions about numbers. For that it needs places to keep numbers, parts to move them, a part to work on them, and power to keep it running. Every part on the board does one of those jobs.' },
+      { h:'Switches become numbers', t:'A chip contains billions of {transistor}. A switch that is on stands for 1 and one that is off stands for 0. Chain enough switches together and you can add, compare and remember numbers. That is the whole foundation: nothing more than switches, in enormous numbers. A single 0 or 1 is a {bit}.' },
+      { h:'Why there are so many parts', t:'One chip that did everything would be slow at most jobs, so the work is split. One chip handles general tasks, one handles the same maths on millions of numbers at once, {cache} and memory hold numbers at different speeds, and storage keeps them when the power goes off.' },
+    ],
+    quiz:[
+      { q:'A bit is…', a:['A single 0 or 1', 'A small piece of a chip', 'A measure of speed'], correct:0 },
+      { q:'Roughly how many transistors does a modern processor hold?', a:['Thousands', 'Millions', 'Billions'], correct:2 },
+    ],
+    try:'Click any part of the board. Its data sheet opens on the right.' },
+
+  { id:'cpu', scene:'machine', unit:'Unit 1 · The computer', title:'The processor: where instructions run',
+    goal:'describe the four steps every instruction goes through.',
+    sections:[
+      { h:'The idea', t:'The processor (CPU) takes one {instruction} at a time and carries it out. It never thinks ahead. It fetches, works and repeats, billions of times each second.' },
+      { h:'The four steps', t:'Every instruction runs the same loop. Fetch: get the next instruction from memory. Decode: work out what it is asking. Execute: do the maths or the move. Write back: store the answer. The Von Neumann cycle scene shows this one step at a time.' },
+      { h:'Speed and heat', t:'The {clock} sets the pace. The AMD Ryzen 9 9950X runs at up to 5.7 GHz, which is 5.7 billion ticks per second, on 16 {core} units, and is rated for 170 {watt}. You can check these figures in the CPU data sheet: click the chip under the cooler.' },
+      { h:'Caches: the shortcut', t:'Each core keeps a tiny memory called a {cache} beside it. A value found there is ready almost at once. One that must come from RAM takes much longer. This is why where the data is matters as much as how fast the chip is.' },
+      { h:'Why not just make it faster', t:'More speed costs more power and produces more heat. Chipmakers now add more cores instead of making one core much faster, because cooling a faster single core becomes too difficult.' },
+    ],
+    quiz:[
+      { q:'Put the four steps in order.', a:['Fetch, decode, execute, write back', 'Decode, fetch, execute, write back', 'Execute, fetch, decode, write back'], correct:0 },
+      { q:'Why does a core keep a small cache beside it?', a:['Because RAM is much slower to reach', 'To keep data safe when power fails', 'Because RAM is too expensive'], correct:0 },
+    ],
+    try:'Open the Von Neumann cycle tab. Press Step and watch the four stages of one instruction.' },
+
+  { id:'memory', scene:'machine', unit:'Unit 1 · The computer', title:'Memory: the fast, forgetful scratchpad',
+    goal:'explain why a computer needs both memory and storage, and why they are different.',
+    sections:[
+      { h:'The idea', t:'Memory (RAM) is where the computer keeps what it is working on right now. It is fast, and it forgets everything when the power goes off.' },
+      { h:'How one bit is stored', t:'Each {bit} is kept as a small electric charge on a {capacitor}. The charge slowly leaks away, so every cell must be read and rewritten many times each second. This is called {refresh}, and it is why memory needs constant power.' },
+      { h:'Why not use storage for everything', t:'Storage (drives) keeps data with no power but is much slower to reach. The processor works from memory because it would otherwise spend most of its time waiting.' },
+      { h:'How fast', t:'The memory used in this PC is called DDR5. Used with the Ryzen 9 9950X it moves up to 89.6 gigabytes each second at its rated speed. Click the green memory sticks for the data sheet.' },
+    ],
+    quiz:[
+      { q:'Why does memory need power all the time?', a:['Because its charge leaks away and must be refreshed', 'Because it is too cold without power', 'Because it is magnetic'], correct:0 },
+      { q:'Which keeps data when the power is off?', a:['Storage (drives)', 'Memory (RAM)', 'The processor'], correct:0 },
+    ],
+    try:'Click the green memory sticks. Watch the small pulse: that is the refresh cycle.' },
+
+  { id:'storage', scene:'machine', unit:'Unit 1 · The computer', title:'Storage: keeping data with no power',
+    goal:'explain how a solid-state drive and a hard disk each store a bit.',
+    sections:[
+      { h:'The idea', t:'Storage keeps your files when the power is off. The two kinds work in completely different ways.' },
+      { h:'Solid-state drive (SSD)', t:'An SSD has no moving parts. It traps {electron} in tiny cells. A trapped charge means one value, an empty cell means the other. The charge stays put with no power at all.' },
+      { h:'Hard disk drive (HDD)', t:'A hard disk stores data as magnetised patches on spinning discs. An arm with a read head flies just above the surface to read and write. Finding data means moving the arm and waiting for the disc to turn.' },
+      { h:'How they compare', t:'A hard disk is the cheapest storage for each terabyte, so archives and backups still use it. A solid-state drive reaches data far faster, so it is used for the system and programs. This drive, a Samsung 990 PRO, reads at up to 7,450 megabytes per second. That figure and the source are in its data sheet: click the small board without moving parts.' },
+    ],
+    quiz:[
+      { q:'Which drive has no moving parts?', a:['The solid-state drive', 'The hard disk', 'Both have moving parts'], correct:0 },
+      { q:'Why do archives still use hard disks?', a:['Because they cost less for each terabyte', 'Because they are faster', 'Because they are quieter'], correct:0 },
+    ],
+    try:'Click the drive with the spinning discs, then the smaller solid-state drive.' },
+];
+
+/* ===== 21a_unit2.html ===== */
+
+const UNIT2 = [
+  { id:'cycle', scene:'cycle', unit:'Unit 2 · The processor at work', title:'The instruction cycle',
+    goal:'follow one instruction from memory to a stored answer.',
+    sections:[
+      { h:'The idea', t:'A program is a list of {instruction} kept in memory. The processor walks through them one at a time. This is called the stored-program idea, and it is why one machine can run any program: a program is only data.' },
+      { h:'Fetch', t:'The processor looks at a counter called the program counter, which holds the {address} of the next instruction. It asks memory for the value at that address and puts the answer in a {register} called the instruction register. Then it adds one to the counter.' },
+      { h:'Decode', t:'The instruction is a pattern of bits. The control unit reads the pattern to work out what to do and which registers to use. In this scene the instructions have been made short so you can read them.' },
+      { h:'Execute and write back', t:'The arithmetic unit carries out the maths. The answer is written into a register or sent back to memory. Then the whole loop starts again on the next instruction.' },
+      { h:'The bottleneck', t:'In this design the instruction and the data travel on the same wires, so the processor cannot fetch an instruction and a number at the same moment. The processor often waits for memory. Press Starve the CPU to see this.' },
+    ],
+    quiz:[
+      { q:'What does the program counter hold?', a:['The memory address of the next instruction', 'The result of the last maths', 'The speed of the clock'], correct:0 },
+      { q:'Why can one machine run many different programs?', a:['Because a program is stored as data in memory', 'Because it is rebuilt for each program', 'Because every program is wired in'], correct:0 },
+    ],
+    try:'Press Play and watch the four stages light up in turn. Then press Step to move one stage at a time.' },
+
+  { id:'bottleneck', scene:'cycle', unit:'Unit 2 · The processor at work', title:'Why waiting for memory is the biggest slowdown',
+    goal:'explain the von Neumann bottleneck and one way to relieve it.',
+    sections:[
+      { h:'The idea', t:'A processor can work much faster than memory can deliver data. When it has to wait, it does nothing useful. This gap is called the von Neumann bottleneck.' },
+      { h:'The shared pipe', t:'Instructions and data come through the same {bus}. A {bus} is shared, so only one value can travel at a time. Wider buses and faster memory move more {bandwidth}, but the processor still waits.' },
+      { h:'Two ways to relieve it', t:'One way is to keep a copy of what is needed close by, which is what {cache} does. Another is to have separate routes for instructions and data. That design is called the Harvard design. Switch to Harvard with the button under the scene.' },
+      { h:'A number to hold on to', t:'Memory used with the Ryzen 9 9950X moves up to 89.6 gigabytes each second at its rated speed. A processor can use far more than that when all its cores are busy. This is why memory speed, not only processor speed, decides how fast a computer feels.' },
+    ],
+    quiz:[
+      { q:'What is the von Neumann bottleneck?', a:['The processor waiting for data from memory', 'A memory chip that has broken', 'A cable that is too short'], correct:0 },
+      { q:'What does a cache do?', a:['Keeps often-used data close to the processor', 'Stores files when the power is off', 'Makes the screen brighter'], correct:0 },
+    ],
+    try:'Press Starve the CPU and watch the stall meter. Then switch to Harvard and compare.' },
+];
+
+/* ===== 21b_unit3.html ===== */
+
+const UNIT3 = [
+  { id:'gpu', scene:'machine', unit:'Unit 3 · The graphics chip', title:'Why a GPU can do the same maths a million times at once',
+    goal:'explain why graphics chips are used for artificial intelligence.',
+    sections:[
+      { h:'The idea', t:'A graphics chip (GPU) is built for one job: do the same simple maths on a very large pile of numbers, all at the same time. Showing a screen means setting the colour of millions of {pixel} every moment. That is exactly this kind of work.' },
+      { h:'Many small workers', t:'A processor has a small number of powerful {core} units. A GPU has thousands of small ones. They cannot each do as much, but together they finish enormous piles of the same task far sooner.' },
+      { h:'The same maths as AI', t:'A neural network is mostly {matrix} multiplication: the same multiply-and-add over and over on grids of numbers. That is the same kind of work as graphics, which is why GPUs turned out to be ideal for AI.' },
+      { h:'Numbers for this chip', t:'The NVIDIA RTX 5090 holds 21,760 of these small units, with 32 gigabytes of its own fast memory. Click the long card below the processor to open its data sheet and the source for these figures.' },
+      { h:'Feeding the workers', t:'Thousands of workers are useless without a steady supply of numbers. GPU memory is placed right beside the chip and moves data much faster than ordinary memory. Often the memory, not the maths, sets the limit.' },
+    ],
+    quiz:[
+      { q:'Why are graphics chips good at neural networks?', a:['Both use the same simple maths on huge piles of numbers', 'They are newer than processors', 'They use less electricity for every task'], correct:0 },
+      { q:'What usually limits a GPU besides its maths speed?', a:['How fast memory can feed it numbers', 'The size of the screen', 'The number of USB ports'], correct:0 },
+    ],
+    try:'Click the long card under the processor. In the data sheet, find the number of cores and the memory size.' },
+];
+
+/* ===== 21c_unit4.html ===== */
+
+const UNIT4 = [
+  { id:'power', scene:'machine', unit:'Unit 4 · Power and heat', title:'Where the electricity goes',
+    goal:'explain how wall power becomes the very low voltage a chip uses.',
+    sections:[
+      { h:'The idea', t:'Every part of a computer runs on electricity, but not the same kind. A wall socket supplies alternating current at a high {voltage}. A chip needs direct current at about one volt. Changing the power to what each part needs is the job of the power supply and the small regulators beside the processor.' },
+      { h:'Step by step', t:'The power supply changes wall power to a steady 12 volts. Then small regulators next to the chip lower that to about 1.0 to 1.3 volts. A chip needs very low voltage and a very large {current}. The regulators in this scene are the row of small blocks beside the processor.' },
+      { h:'Why clean power matters', t:'If the voltage dips even briefly when the chip suddenly works harder, a bit can flip and the computer can crash. Steady power is not a luxury. It is needed for the maths to be correct.' },
+      { h:'A measurement to hold on to', t:'The Ryzen 9 9950X in this computer is rated at 170 {watt}. That means it can turn up to 170 {joule} of electricity into heat every second. Click the box at the back of the board to see the power data sheet.' },
+    ],
+    quiz:[
+      { q:'What voltage does a processor core run at?', a:['About one volt', 'About 12 volts', 'About 230 volts'], correct:0 },
+      { q:'Why is steady voltage important?', a:['A dip can flip bits and crash the computer', 'It changes the screen colour', 'It makes the fan spin faster'], correct:0 },
+    ],
+    try:'Click the power box, then the small blocks in a row beside the processor.' },
+
+  { id:'heat', scene:'machine', unit:'Unit 4 · Power and heat', title:'Heat: the physics limit on every chip',
+    goal:'explain why a chip turns electricity into heat and how the heat gets out.',
+    sections:[
+      { h:'The idea', t:'Nearly all the {energy} a chip uses turns into {heat}. A computer does not use up electricity to think. It uses it to move electric charge, and moving charge through any material warms it, just as a kettle element warms.' },
+      { h:'Where the heat goes', t:'The heat starts in a tiny piece of silicon. It moves into a metal lid, through a paste that fills tiny gaps, into metal fins, and finally into the air. A fan blows air past the fins to carry it away. Every step in that chain must work, or the chip gets too hot and slows itself to protect itself.' },
+      { h:'Why this is the real limit', t:'As chips got faster they also got hotter. Today the cooling, not the speed of the switches, often decides how fast a chip can run. This is why the question in the next units, whether a computer can work with less energy, matters so much.' },
+      { h:'Numbers to hold on to', t:'The Ryzen 9 9950X is rated at 170 watts. The RTX 5090 graphics card is rated at 575 watts. Both figures are published ratings with a source listed in each data sheet.' },
+    ],
+    quiz:[
+      { q:'What happens to most of the electricity a chip uses?', a:['It becomes heat', 'It is stored as data', 'It is sent back to the power supply'], correct:0 },
+      { q:'What decides how hot a chip gets?', a:['How fast heat can be carried away, as well as how much it uses', 'Only the colour of the case', 'The size of the screen'], correct:0 },
+    ],
+    try:'Click the finned block on top of the processor and read the Cooling data sheet.' },
+];
+
+/* ===== 21d_unit5.html ===== */
+
+const UNIT5 = [
+  { id:'rack', scene:'datacenter', unit:'Unit 5 · The data center', title:'From one computer to a hall of computers',
+    goal:'explain why AI runs in data centers instead of on one computer.',
+    sections:[
+      { h:'The idea', t:'A large AI model is far too big for one computer. It needs many graphics chips working together, with room, power and cooling for all of them. A data center is a building built for exactly that.' },
+      { h:'Racks', t:'Computers are stacked in standard metal frames called racks. In this scene each rack stands for one cabinet holding 72 graphics chips and 36 processors joined so tightly that they act as one machine. Click a rack for the figures and their source.' },
+      { h:'Rows and aisles', t:'Racks stand in rows. The space between rows forms aisles so that cold air or coolant reaches the machines and warm air can be collected. The layout is built around moving heat, not around people.' },
+      { h:'Scale', t:'A training run uses many racks. Each {core} and each chip must share its results with the others, so the cables and switches between racks matter as much as the chips themselves.' },
+    ],
+    quiz:[
+      { q:'Why do AI models run in data centers?', a:['They need many chips plus power and cooling', 'Because desks are too small', 'Because home computers are too old'], correct:0 },
+      { q:'What is a rack?', a:['A standard frame that holds stacked computers', 'A cooling fan', 'A type of chip'], correct:0 },
+    ],
+    try:'Click any rack. Then use the buttons on the left to switch between Inference, Training and Power.' },
+
+  { id:'inference', scene:'datacenter', unit:'Unit 5 · The data center', title:'Answering a question: the full path of an AI reply',
+    goal:'describe what happens between typing a question and reading an answer.',
+    sections:[
+      { h:'The idea', t:'When you type a question to an AI, it travels to a data center, is turned into numbers, and the numbers are passed through the model to produce an answer one piece at a time.' },
+      { h:'Step 1: the text arrives', t:'Your words travel over the internet to the data center, where a front-end system passes them to a free machine.' },
+      { h:'Step 2: split into pieces', t:'The text is cut into {token} pieces, and each piece becomes a list of numbers that stands for its meaning.' },
+      { h:'Step 3: the model', t:'The model is a huge set of learned numbers called {parameter}. They are already loaded in the memory of the graphics chips. The numbers for your question are multiplied by them, layer by layer. Each layer refines the guess about what comes next.' },
+      { h:'Step 4: one piece at a time', t:'The model chooses the most likely next piece of text, adds it, and repeats. That is why answers appear word by word. Each new piece is a fresh pass through the whole model.' },
+      { h:'Why this costs money', t:'Reading the question takes one pass. Writing an answer of many pieces takes many more. Long answers cost more, and a busy service is running this for many people at once.' },
+    ],
+    quiz:[
+      { q:'What is a token?', a:['A chunk of text about the size of a short word', 'A type of chip', 'A unit of electricity'], correct:0 },
+      { q:'How does a model write an answer?', a:['One piece at a time, with a full pass for each', 'All at once at the end', 'By copying a stored answer'], correct:0 },
+    ],
+    try:'Press Inference on the left and watch the path a question takes through the hall.' },
+
+  { id:'training', scene:'datacenter', unit:'Unit 5 · The data center', title:'Training: how the model learns its numbers',
+    goal:'describe the loop that adjusts a model until it gives good answers.',
+    sections:[
+      { h:'The idea', t:'Before training, the model\'s numbers are random and its answers are nonsense. Training shows it many examples and adjusts the numbers a little each time, until its answers improve.' },
+      { h:'The loop', t:'The training loop has four steps. Guess: let the model answer an example. Score: measure how wrong the answer was. Learn: work out which direction each number should move to be less wrong. Update: nudge every number a tiny step in that direction. Then do it again, millions of times.' },
+      { h:'Why many chips', t:'One chip cannot hold and update a model this large. The model is split across many chips, and after every step the chips must share what they each learned so they all stay in step. This sharing is why the network between racks is so important.' },
+      { h:'Energy', t:'Training runs for weeks or months with thousands of chips working at full power. Most of that electricity becomes {heat}, which must be carried away the whole time.' },
+    ],
+    quiz:[
+      { q:'What happens in one training step?', a:['The model guesses, is scored, and its numbers are nudged', 'The model is deleted', 'The chips are replaced'], correct:0 },
+      { q:'Why must training chips be connected by a fast network?', a:['They share what they learn after every step', 'To show the screen', 'To download games'], correct:0 },
+    ],
+    try:'Press Training on the left and watch the chips exchange what they learn.' },
+];
+
+/* ===== 21e_unit6.html ===== */
+
+const UNIT6 = [
+  { id:'future', scene:'neuromorphic', unit:'Unit 6 · New ways to compute', title:'Why look beyond the computer we have',
+    goal:'name the limits of today\'s computers that new designs try to fix.',
+    sections:[
+      { h:'The idea', t:'The design used in almost every computer has been the same for decades: a processor, separate memory, and wires between them. It works very well, but it has limits. Several new designs try to get around one of them.' },
+      { h:'Limit 1: moving data costs energy', t:'Doing the maths uses little energy. Carrying numbers between memory and processor uses much more. The further data travels, the more {watt} it costs.' },
+      { h:'Limit 2: heat', t:'Every improvement that makes chips faster also makes them hotter. Cooling now limits many designs. Any new approach that uses less {energy} is valuable mainly because it produces less {heat}.' },
+      { h:'Limit 3: one thing at a time', t:'An ordinary computer handles each value as a definite 0 or 1. Some problems, such as simulating molecules, grow so fast that this way of working can never keep up.' },
+    ],
+    quiz:[
+      { q:'Which uses most of the energy in a computer?', a:['Moving data between memory and processor', 'Doing the maths itself', 'Showing the screen'], correct:0 },
+      { q:'Why is less energy use so important?', a:['Less energy means less heat to remove', 'It makes the screen brighter', 'It makes the case smaller'], correct:0 },
+    ],
+    try:'Each of the next five tabs shows one new design. Open each one and read what limit it addresses.' },
+
+  { id:'neuromorphic', scene:'neuromorphic', unit:'Unit 6 · New ways to compute', title:'Computing like a brain: spikes, not clocks',
+    goal:'explain how a neuromorphic chip differs from an ordinary processor.',
+    sections:[
+      { h:'The idea', t:'A brain uses far less power than a computer for some tasks. It works by sending brief pulses only when something happens, instead of moving numbers on a fixed beat. Chips built this way are called neuromorphic.' },
+      { h:'Spikes', t:'Each unit sends a {spike}, a brief pulse, when its input passes a threshold. Units that receive nothing stay quiet and use little energy. An ordinary processor, by contrast, runs every step on every {clock} tick whether or not there is work.' },
+      { h:'Memory where the work is', t:'In these chips the memory and the processing sit in the same place. There is no long trip for data, which removes much of the energy cost of moving it.' },
+      { h:'Real examples', t:'Intel\'s Loihi 2 chip and the Hala Point system built from it, and IBM\'s NorthPole chip, are research examples. They are not general-purpose products yet. Read the panel for sourced figures.' },
+    ],
+    quiz:[
+      { q:'What does a neuromorphic chip send?', a:['Brief pulses only when something happens', 'Numbers on every clock tick', 'Light pulses'], correct:0 },
+      { q:'Why does it save energy?', a:['Quiet units do little work, and data does not travel far', 'It has no memory', 'It runs at a higher voltage'], correct:0 },
+    ],
+    try:'Press Play and watch the pulses travel between units.' },
+
+  { id:'pim', scene:'pim', unit:'Unit 6 · New ways to compute', title:'Computing inside memory',
+    goal:'explain why doing maths where the data is stored saves energy.',
+    sections:[
+      { h:'The idea', t:'In an ordinary computer, data must travel from memory to the processor and back for every step. Moving it costs far more energy than working on it.' },
+      { h:'The change', t:'Processing-in-memory places small computing units inside the memory itself. The numbers are worked on where they already are, and only the result leaves. {hbm} is the kind of fast memory this is built into.' },
+      { h:'What it is good for', t:'Tasks that read huge amounts of data and do simple maths on each value. This shape of work is common in AI, which is why memory makers are building it.' },
+      { h:'Real examples', t:'Samsung\'s HBM-PIM and SK hynix\'s GDDR6-AiM are samples and prototypes, not products you can buy for a PC. The panel lists the makers\' published figures and their sources.' },
+    ],
+    quiz:[
+      { q:'Where does processing-in-memory do the maths?', a:['Inside the memory itself', 'In the power supply', 'On the screen'], correct:0 },
+      { q:'What cost does this mostly save?', a:['The energy of moving data to the processor', 'The cost of the case', 'The cost of the screen'], correct:0 },
+    ],
+    try:'Watch the data being worked on where it sits, with no trip to the processor.' },
+
+  { id:'quantum', scene:'quantum', unit:'Unit 6 · New ways to compute', title:'Quantum computing',
+    goal:'explain what a quantum bit is, without the hype.',
+    sections:[
+      { h:'The idea', t:'An ordinary bit is definitely 0 or 1. A {qubit} can be held in a blend of both until it is measured. That blend is called {superposition}.' },
+      { h:'What the blend is good for', t:'A quantum algorithm sets up a pattern where wrong answers cancel each other out through {interference} and right answers reinforce. It is not trying every answer at once and then reading them all: measuring gives one result only.' },
+      { h:'Linking qubits', t:'Qubits can also be linked, which is called {entanglement}, so that measuring one tells you about another. Quantum algorithms use this to do some specific tasks far faster than any ordinary computer.' },
+      { h:'Honest limits', t:'Today\'s quantum computers are small and make errors, and they are used for research. They do not speed up ordinary tasks such as language models. The panel names real machines, with sources.' },
+    ],
+    quiz:[
+      { q:'Does a quantum computer try every answer at once and read them all?', a:['No. It uses interference so right answers stand out, and measures one result', 'Yes, always', 'Only for small problems'], correct:0 },
+      { q:'What is a qubit?', a:['A bit that can be held in a blend of 0 and 1', 'A larger byte', 'A type of memory'], correct:0 },
+    ],
+    try:'Press Step and watch two qubits become linked into a shared state.' },
+
+  { id:'photonic', scene:'photonic', unit:'Unit 6 · New ways to compute', title:'Computing with light',
+    goal:'explain why light can carry more data with less heat.',
+    sections:[
+      { h:'The idea', t:'Today\'s chips send data through copper wires and through optical cables that change it from electrical to light. Both steps generate heat. The idea here is to keep it light all the way through.' },
+      { h:'Why light', t:'A {photon} has no charge. Beams of light can pass through each other without interfering, so many signals can share one guide without interacting.' },
+      { h:'The trade', t:'Light moves and mixes signals well but does not store them well: it cannot sit still and wait. So the most realistic use is moving data between chips, while chips with memory do the remembering. Other designs use analogue physics for the maths' },
+      { h:'Real examples', t:'Lightmatter\'s interconnect is an early product. Other optical designs are research. The panel lists published figures with sources.' },
+    ],
+    quiz:[
+      { q:'What is light best at in a computer?', a:['Moving many signals at once with little heat', 'Storing data for a long time', 'Replacing every part of a chip today'], correct:0 },
+    ],
+    try:'Watch light pulses pass through the guide without turning back into electrical signals.' },
+
+  { id:'thermo', scene:'thermo', unit:'Unit 6 · New ways to compute', title:'The energy cost of forgetting',
+    goal:'explain the smallest possible energy cost of erasing one bit.',
+    sections:[
+      { h:'The idea', t:'Physics sets a hard floor on the {energy} needed to erase one {bit} of information. It is called the Landauer limit. Erasing means starting from an unknown value and forcing it to a definite one.' },
+      { h:'Why erasing costs energy', t:'The link comes from a deep idea: information is physical. A bit is stored in a real object, and making an unknown value definite throws away a possibility. That cannot be undone without energy leaving as {heat}.' },
+      { h:'How far above the floor we are', t:'The limit is tiny. Today\'s chips use around a billion times more energy per operation than the limit, so it does not limit them yet. It matters because it shows the floor exists and how far designs could still go.' },
+      { h:'Reversible computing', t:'If a step never throws information away, in principle it need not pay this cost. Designs that keep every step reversible are an active research topic. They are not practical yet.' },
+    ],
+    quiz:[
+      { q:'What does the Landauer limit describe?', a:['The smallest energy cost of erasing one bit', 'The fastest a chip can run', 'The most memory a chip can hold'], correct:0 },
+      { q:'Are today\'s chips near this limit?', a:['No. They use about a billion times more energy per operation', 'Yes, exactly at it', 'They are below it'], correct:0 },
+    ],
+    try:'Press Step and watch a bit being erased.' },
+
+  { id:'analog', scene:'analog', unit:'Unit 6 · New ways to compute', title:'Storing numbers as measurements, not digits',
+    goal:'explain what analog computing is and its main weakness.',
+    sections:[
+      { h:'The idea', t:'An ordinary computer stores every value as definite digits. An {analog} computer stores a value as a physical measurement, such as a voltage. It can do some maths directly in the physics, with no steps at all.' },
+      { h:'Why it is interesting', t:'Because the maths happens in the material itself, it can use much less energy and much less time for the kinds of maths used in AI.' },
+      { h:'The trade', t:'Measurements are never perfect, and they change with temperature and age. The answer is only as good as the measurement. This is why analog designs are used for AI maths, where small errors are acceptable, and not for keeping records.' },
+      { h:'Real examples', t:'IBM has published research on analog AI chips. Mythic sells a chip that uses analog methods. The panel lists published figures with sources.' },
+    ],
+    quiz:[
+      { q:'How does an analog computer store a value?', a:['As a physical measurement such as a voltage', 'As digits', 'As light'], correct:0 },
+      { q:'What is the main weakness of analog computing?', a:['Measurements are never perfect', 'It is too fast', 'It needs no power'], correct:0 },
+    ],
+    try:'Watch how a measurement stands for a number instead of digits.' },
+];
+
+/* ===== 22_lessons_all.html ===== */
+
+/* every unit's lessons are gathered here, after the unit files have loaded */
+const LESSONS = [].concat(UNIT1, UNIT2, UNIT3, UNIT4, UNIT5, UNIT6);
+
 /* ===== 99_tail.html ===== */
 
 /* =====================================================================
    BOOT
    ===================================================================== */
 buildTabs();
+wireLessons();
 readme();
 showScene('machine');
 resize(); loop();

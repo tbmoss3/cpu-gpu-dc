@@ -4,6 +4,7 @@
    ===================================================================== */
 const M = {
   std: (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:o.r ?? .55, metalness:o.m ?? .2, ...o.x}),
+  /* metal: a mid grey with the published roughness, so it reads as metal with or without reflections */
   metal: (c) => new THREE.MeshStandardMaterial({color:c, roughness:.35, metalness:.85}),
   glow: (c, o={}) => new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:o.i ?? .9, roughness:.4, metalness:.1}),
   glass: (c, o={}) => new THREE.MeshStandardMaterial({color:c, transparent:true, opacity:o.o ?? .35, roughness:.15, metalness:.1}),
@@ -18,12 +19,20 @@ function group(x=0, y=0, z=0){ const g = new THREE.Group(); g.position.set(x, y,
 function packetStream(parent, pts, {color=C.green, n=14, speed=1.2, size=.14, loop=true} = {}){
   const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
   const geo = new THREE.SphereGeometry(size, 8, 8); const mat = M.glow(color, {i:1.4});
-  const inst = new THREE.InstancedMesh(geo, mat, n); inst.frustumCulled = false; parent.add(inst);
+  const inst = new THREE.InstancedMesh(geo, mat, n); inst.frustumCulled = false; inst.castShadow = false; parent.add(inst);
+  /* a soft halo behind each packet so moving data reads from a distance */
+  const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(size * 2.6, 8, 8),
+    new THREE.MeshBasicMaterial({color, transparent:true, opacity:.16, depthWrite:false}), n);
+  halo.frustumCulled = false; halo.renderOrder = 2; parent.add(halo);
   const off = Array.from({length:n}, (_, i) => i / n); const d = new THREE.Object3D();
-  const api = { on:true, speed, set color(c){ mat.color.set(c); mat.emissive.set(c); } };
-  updaters.push((dt) => { if (!api.on) { inst.visible = false; return; } inst.visible = true;
-    for (let i = 0; i < n; i++){ off[i] = (off[i] + dt * speed * 0.25) % 1; const p = curve.getPointAt(loop ? off[i] : Math.min(off[i], 1)); d.position.copy(p); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }
-    inst.instanceMatrix.needsUpdate = true; });
+  const api = { on:true, speed, set color(c){ mat.color.set(c); mat.emissive.set(c); halo.material.color.set(c); } };
+  const at = i => curve.getPointAt(loop ? off[i] : Math.min(off[i], 1));
+  updaters.push((dt) => {
+    inst.visible = halo.visible = api.on;
+    if (!api.on) return;
+    for (let i = 0; i < n; i++){ off[i] = (off[i] + dt * speed * 0.25) % 1; d.position.copy(at(i)); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); halo.setMatrixAt(i, d.matrix); }
+    inst.instanceMatrix.needsUpdate = true; halo.instanceMatrix.needsUpdate = true;
+  });
   return api;
 }
 /* a straight glowing "wire" */
@@ -35,10 +44,13 @@ function wire(parent, a, b, color=C.grey, r=.03){
 /* pulsing emissive helper */
 function pulse(mesh, base=.2, peak=1.6, hz=1){ updaters.push((dt, t) => { const k = (Math.sin(t * hz * Math.PI * 2) + 1) / 2; mesh.material.emissiveIntensity = base + (peak - base) * k; }); }
 
-/* fan: spins */
+/* fan: spins. Nine pitched blades inside a ring, closer to a real axial fan than flat paddles. */
 function fan(parent, r, x, y, z, {color=C.grey, rpm=18, axis='z'} = {}){
   const g = group(x, y, z); const hub = cyl(r*.22, r*.22, r*.3, M.metal(C.silver), 0, 0, 0); if (axis==='z') hub.rotation.x = Math.PI/2; g.add(hub);
-  for (let i = 0; i < 7; i++){ const b = box(r*1.5, r*.42, r*.06, M.std(color, {r:.6}), 0, 0, 0); b.rotation.z = i / 7 * Math.PI * 2; b.rotation.x = .5; g.add(b); }
+  for (let i = 0; i < 9; i++){
+    const b = box(r*1.42, r*.44, r*.05, M.std(color, {r:.6}), r*.86, 0, 0);
+    b.rotation.z = i / 9 * Math.PI * 2; b.rotation.x = .55; g.add(b);
+  }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r*.06, 8, 32), M.metal(C.dark)); if (axis==='z') ring.rotation.x = 0; g.add(ring);
   updaters.push((dt) => { g.rotation.z += dt * rpm; }); parent.add(g); return g;
 }

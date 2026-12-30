@@ -17,7 +17,9 @@ function buildMachine(){
 
   /* ---- motherboard ---- */
   const boardG = group(); world.add(boardG);
-  boardG.add(box(24, .3, 19, M.std(C.pcb, {r:.7, m:.1}), 0, 0, 0));
+  /* circuit-board surface drawn with traces, pads and printed labels, as on a real board */
+  const pcbMat = new THREE.MeshStandardMaterial({map:pcbTexture(), roughness:.62, metalness:.25});
+  boardG.add(rbox(24, .3, 19, pcbMat, 0, 0, 0, .08));
   // bus traces
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, -6.6 + i*.2], [10, .2, -6.6 + i*.2], C.gold, .022);
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, 5.2 + i*.2], [10, .2, 5.2 + i*.2], C.gold, .022);
@@ -33,12 +35,15 @@ function buildMachine(){
   cpuG.add(box(3.7, .1, 3.7, M.metal(C.gold), 0, .2, 0));
   cpuG.add(box(3.3, .16, 3.3, M.std(C.plastic, {r:.5}), 0, .33, 0));
   const die = box(1.7, .08, 1.7, M.std(C.die, {r:.3, m:.6}), 0, .44, 0); cpuG.add(die);
-  const ihs = box(2.7, .16, 2.7, M.metal(C.silver), 0, .56, 0); cpuG.add(ihs);
+  const ihs = rbox(2.7, .16, 2.7, new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.2, metalness:1}), 0, .56, 0, .05); cpuG.add(ihs);
+  /* the lid is lifted a little to one side so the die underneath can be seen */
+  ihs.position.x = 1.9; ihs.rotation.z = .04;
   register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', 0, 1.0, 2.3);
   // cooler
   const cooler = group(-4.5, 0, -3); world.add(cooler);
   cooler.add(cyl(1.45, 1.45, .22, M.metal(C.copper), 0, .82, 0));
-  for (let i = 0; i < 13; i++) cooler.add(box(2.5, 1.05, .07, M.metal(C.silver), 0, 1.5, -1.25 + i*.21));
+  const finMat = new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.18, metalness:1});
+  for (let i = 0; i < 13; i++) cooler.add(rbox(2.5, 1.05, .07, finMat, 0, 1.5, -1.25 + i*.21, .02));
   cooler.add(cyl(.42, .42, .18, M.std(C.dark), 0, 2.15, 0));
   fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9});
   register(cooler, DS.cooling); addLabel(cooler, 'Cooling', 0, 3.3, 0);
@@ -64,7 +69,9 @@ function buildMachine(){
 
   /* ---- GPU ---- */
   const gpuG = group(1.5, 0, 3.6); world.add(gpuG);
-  gpuG.add(box(13, .9, 3.4, M.std(C.black, {r:.5}), 0, .75, 0));            // shroud
+  gpuG.add(rbox(13, .9, 3.4, M.std(C.black, {r:.42, m:.5}), 0, .75, 0, .12));   // shroud with softly rounded corners
+  /* a thin bright strip along the card edge, the kind of accent real cards carry */
+  gpuG.add(box(12.2, .05, .06, M.glow(C.teal, {i:.8}), 0, 1.21, -1.66));
   const gpuDie = box(2.2, .06, 2.2, M.std(C.die, {r:.3, m:.6}), -1.2, 1.22, 0); gpuG.add(gpuDie);
   for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, 1.0));  // VRAM
   for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, -1.0));
@@ -90,7 +97,8 @@ function buildMachine(){
   const hddG = group(8.2, 0, 4.5); world.add(hddG);
   hddG.add(box(5, .8, 7.2, M.metal(C.grey), 0, .5, 0));
   const platters = group(0, .75, 0); hddG.add(platters);
-  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, M.metal(C.silver), 0, i*.3, 0, 48));
+  const platterMat = new THREE.MeshStandardMaterial({color:0xe6ebf2, roughness:.15, metalness:1});
+  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, platterMat, 0, i*.3, 0, 64));
   const arm = group(2.1, 1.0, 0); hddG.add(arm);
   arm.add(box(2.2, .06, .35, M.metal(C.copper), -1.1, 0, 0));
   arm.add(box(.5, .08, .18, M.std(C.black), -2.2, 0, 0));

@@ -1,0 +1,27 @@
+
+/* =====================================================================
+   STAGE — the surface every scene sits on, and the ground shadow.
+   Parts look real partly because they have something believable to stand on.
+   ===================================================================== */
+
+/* a large, softly lit studio floor. It is lit like a photo backdrop:
+   bright where the parts are, fading to the dark page colour at the edges,
+   so dark parts keep a visible silhouette instead of melting into the page. */
+function studioFloor(size = 90){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 8, 128, 128, 128);
+  grad.addColorStop(0, '#5c6b80'); grad.addColorStop(.42, '#3a4558'); grad.addColorStop(.78, '#1b2230'); grad.addColorStop(1, '#0a0d13');
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  /* The floor is drawn in two layers, because it covers most of the screen and lighting it per pixel
+     is the single most expensive thing in the scene:
+       1. an unlit gradient backdrop (cheap), and
+       2. a transparent shadow-only layer on top that darkens where the parts' shadows fall. */
+  const m = new THREE.Group(); m.name = 'studioFloor';
+  const back = new THREE.Mesh(new THREE.CircleGeometry(size, 72), new THREE.MeshBasicMaterial({map:tex}));
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(size, 72), new THREE.ShadowMaterial({color:0x000000, opacity:.5}));
+  shade.receiveShadow = true;
+  back.rotation.x = shade.rotation.x = -Math.PI / 2; shade.position.y = .01;
+  m.add(back, shade);
+  return m;
+}

@@ -1,0 +1,46 @@
+
+const UNIT5 = [
+  { id:'rack', scene:'datacenter', unit:'Unit 5 · The data center', title:'From one computer to a hall of computers',
+    goal:'explain why AI runs in data centers instead of on one computer.',
+    sections:[
+      { h:'The idea', t:'A large AI model is far too big for one computer. It needs many graphics chips working together, with room, power and cooling for all of them. A data center is a building built for exactly that.' },
+      { h:'Racks', t:'Computers are stacked in standard metal frames called racks. In this scene each rack stands for one cabinet holding 72 graphics chips and 36 processors joined so tightly that they act as one machine. Click a rack for the figures and their source.' },
+      { h:'Rows and aisles', t:'Racks stand in rows. The space between rows forms aisles so that cold air or coolant reaches the machines and warm air can be collected. The layout is built around moving heat, not around people.' },
+      { h:'Scale', t:'A training run uses many racks. Each {core} and each chip must share its results with the others, so the cables and switches between racks matter as much as the chips themselves.' },
+    ],
+    quiz:[
+      { q:'Why do AI models run in data centers?', a:['They need many chips plus power and cooling', 'Because desks are too small', 'Because home computers are too old'], correct:0 },
+      { q:'What is a rack?', a:['A standard frame that holds stacked computers', 'A cooling fan', 'A type of chip'], correct:0 },
+    ],
+    try:'Click any rack. Then use the buttons on the left to switch between Inference, Training and Power.' },
+
+  { id:'inference', scene:'datacenter', unit:'Unit 5 · The data center', title:'Answering a question: the full path of an AI reply',
+    goal:'describe what happens between typing a question and reading an answer.',
+    sections:[
+      { h:'The idea', t:'When you type a question to an AI, it travels to a data center, is turned into numbers, and the numbers are passed through the model to produce an answer one piece at a time.' },
+      { h:'Step 1: the text arrives', t:'Your words travel over the internet to the data center, where a front-end system passes them to a free machine.' },
+      { h:'Step 2: split into pieces', t:'The text is cut into {token} pieces, and each piece becomes a list of numbers that stands for its meaning.' },
+      { h:'Step 3: the model', t:'The model is a huge set of learned numbers called {parameter}. They are already loaded in the memory of the graphics chips. The numbers for your question are multiplied by them, layer by layer. Each layer refines the guess about what comes next.' },
+      { h:'Step 4: one piece at a time', t:'The model chooses the most likely next piece of text, adds it, and repeats. That is why answers appear word by word. Each new piece is a fresh pass through the whole model.' },
+      { h:'Why this costs money', t:'Reading the question takes one pass. Writing an answer of many pieces takes many more. Long answers cost more, and a busy service is running this for many people at once.' },
+    ],
+    quiz:[
+      { q:'What is a token?', a:['A chunk of text about the size of a short word', 'A type of chip', 'A unit of electricity'], correct:0 },
+      { q:'How does a model write an answer?', a:['One piece at a time, with a full pass for each', 'All at once at the end', 'By copying a stored answer'], correct:0 },
+    ],
+    try:'Press Inference on the left and watch the path a question takes through the hall.' },
+
+  { id:'training', scene:'datacenter', unit:'Unit 5 · The data center', title:'Training: how the model learns its numbers',
+    goal:'describe the loop that adjusts a model until it gives good answers.',
+    sections:[
+      { h:'The idea', t:'Before training, the model\'s numbers are random and its answers are nonsense. Training shows it many examples and adjusts the numbers a little each time, until its answers improve.' },
+      { h:'The loop', t:'The training loop has four steps. Guess: let the model answer an example. Score: measure how wrong the answer was. Learn: work out which direction each number should move to be less wrong. Update: nudge every number a tiny step in that direction. Then do it again, millions of times.' },
+      { h:'Why many chips', t:'One chip cannot hold and update a model this large. The model is split across many chips, and after every step the chips must share what they each learned so they all stay in step. This sharing is why the network between racks is so important.' },
+      { h:'Energy', t:'Training runs for weeks or months with thousands of chips working at full power. Most of that electricity becomes {heat}, which must be carried away the whole time.' },
+    ],
+    quiz:[
+      { q:'What happens in one training step?', a:['The model guesses, is scored, and its numbers are nudged', 'The model is deleted', 'The chips are replaced'], correct:0 },
+      { q:'Why must training chips be connected by a fast network?', a:['They share what they learn after every step', 'To show the screen', 'To download games'], correct:0 },
+    ],
+    try:'Press Training on the left and watch the chips exchange what they learn.' },
+];

@@ -52,6 +52,7 @@ function showScene(id){
   /* on narrow screens the tab row scrolls sideways; bring the chosen tab into view */
   const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
   s.build();
+  setShadows(world);   /* realistic look: everything in the new scene casts and receives shadows */
   setPanel(s.panel());
 }
 function buildTabs(){
@@ -80,6 +81,9 @@ function readme(){
   <li><b>Reversible and thermodynamic:</b> Landauer's limit. Research; chips today are far above it.</li>
   <li><b>Analog and bio-inspired:</b> Mythic M1. Samples are available.</li></ul>
   <p>The animations in these scenes are illustrative and are tagged ${sim()}. The comparison table shows a number only where the maker published one. Most cells say "not published" because no comparable figure exists.</p>
+  <h2 id="lessons-h">Lessons</h2>
+  <p>Nineteen short lessons in six units. Each one explains one idea in plain language, points you at the part or scene it describes, and ends with two quick questions. Progress is saved in this browser only.</p>
+  <div id="lesson-progress"></div>
   <h2>Guided tour</h2>
   <button class="big-btn" id="rm-tour">Start the guided tour</button>
   <h2>Accuracy notes</h2><ul>
@@ -88,6 +92,7 @@ function readme(){
   <li>Data center power and cooling figures are vendor-published values for NVIDIA GB200 NVL72; your facility will differ.</li></ul>
   <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · No build step · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
   $id('rm-tour').onclick = () => startTour();
+  renderProgress();
 }
 function startTour(){ showScene('machine'); setTimeout(() => current.tour && current.tour(), 400); }
 

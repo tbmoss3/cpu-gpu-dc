@@ -1,0 +1,17 @@
+
+const UNIT3 = [
+  { id:'gpu', scene:'machine', unit:'Unit 3 · The graphics chip', title:'Why a GPU can do the same maths a million times at once',
+    goal:'explain why graphics chips are used for artificial intelligence.',
+    sections:[
+      { h:'The idea', t:'A graphics chip (GPU) is built for one job: do the same simple maths on a very large pile of numbers, all at the same time. Showing a screen means setting the colour of millions of {pixel} every moment. That is exactly this kind of work.' },
+      { h:'Many small workers', t:'A processor has a small number of powerful {core} units. A GPU has thousands of small ones. They cannot each do as much, but together they finish enormous piles of the same task far sooner.' },
+      { h:'The same maths as AI', t:'A neural network is mostly {matrix} multiplication: the same multiply-and-add over and over on grids of numbers. That is the same kind of work as graphics, which is why GPUs turned out to be ideal for AI.' },
+      { h:'Numbers for this chip', t:'The NVIDIA RTX 5090 holds 21,760 of these small units, with 32 gigabytes of its own fast memory. Click the long card below the processor to open its data sheet and the source for these figures.' },
+      { h:'Feeding the workers', t:'Thousands of workers are useless without a steady supply of numbers. GPU memory is placed right beside the chip and moves data much faster than ordinary memory. Often the memory, not the maths, sets the limit.' },
+    ],
+    quiz:[
+      { q:'Why are graphics chips good at neural networks?', a:['Both use the same simple maths on huge piles of numbers', 'They are newer than processors', 'They use less electricity for every task'], correct:0 },
+      { q:'What usually limits a GPU besides its maths speed?', a:['How fast memory can feed it numbers', 'The size of the screen', 'The number of USB ports'], correct:0 },
+    ],
+    try:'Click the long card under the processor. In the data sheet, find the number of cores and the memory size.' },
+];

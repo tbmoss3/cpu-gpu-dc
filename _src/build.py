@@ -27,4 +27,8 @@ pairs = [(checks["div open"], checks["div close"], "div"),
 bad = [(a, b, n) for a, b, n in pairs if a != b]
 if bad:
     print("FAIL unbalanced:", bad); sys.exit(1)
+# a source file whose name breaks the rule would be skipped silently, so refuse to build instead
+skipped = sorted(f for f in os.listdir(HERE) if f.endswith(".html") and f not in parts)
+if skipped:
+    print("FAIL source files not included in the build (name must be two digits, optional letter, underscore):", skipped); sys.exit(1)
 print("BUILD OK")

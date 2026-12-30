@@ -2,11 +2,11 @@
 addScene({ id:'quantum', label:'Quantum', phase:'Phase 3 · Quantum computing', phaseDesc:'probabilities, not certainties',
   build: buildQuantum,
   panel(){ return `<h1>Quantum computing</h1><p class="lead">a different kind of machine for a narrow set of problems</p>
-    <p>The circuit animation is ${sim()}. The probabilities come from the standard quantum rules.</p>
+    <p>The circuit animation is marked ${sim()} (modelled, not measured). The probabilities come from the standard quantum rules.</p>
     ${p3badge('quantum')}
     <h2>Which limit it addresses</h2><p>${P3LIMIT.quantum}</p>
     <h2>How it works</h2>
-    <div class="q-live"><b>Now: </b><span id="q-step">${QSTEP[0].s}</span></div>
+    <div class="q-live"><b>What the circuit is doing now: </b><span id="q-step">${QSTEP[0].s}</span></div>
     <ol id="q-steps">
       <li class="on">Start: both qubits are 0.</li>
       <li><b>Superposition.</b> A Hadamard gate puts qubit 0 into an equal mixture of 0 and 1.</li>

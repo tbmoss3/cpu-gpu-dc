@@ -90,7 +90,7 @@ function buildDataCenter(){
 
 addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:'how a DC serves an LLM response', build: buildDataCenter,
   panel(){ return `<h1>Inside a data center</h1><p class="lead">from a prompt to a trained model</p>
-    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons above the scene to switch between <b>Inference</b>, <b>Training</b> and <b>Power &amp; cooling</b>. Flow animations are ${sim()}.</p>
+    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons at the left of the scene to switch between <b>Inference</b>, <b>Training</b> and <b>Power &amp; cooling</b>. Flow animations are ${sim()}.</p>
     <h2>Inference: answering a prompt</h2><ol>
     <li><b>Your text arrives</b> at the load balancer / API gateway over the internet.</li>
     <li><b>It is turned into tokens</b> — integer IDs from a vocabulary — and embedded into vectors.</li>

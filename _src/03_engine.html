@@ -173,7 +173,8 @@ function setShadows(o){ o.traverse(m => {
   if (m.isMesh && !m.isSprite && !m.isInstancedMesh){ m.castShadow = true; m.receiveShadow = true; }
   /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
   if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;
-  /* dark, nearly non-reflective parts read as flat silhouettes; a little reflection gives them an outline of light */
+  /* dark, nearly non-reflective parts read as flat silhouettes; a little reflection gives them an outline of light.
+     The base colour is left alone: lightening it turns the whole scene one flat grey. */
   if (m.isMesh && m.material && m.material.metalness !== undefined && m.material.metalness < .5 && m.material.color){
     const c = m.material.color; const lum = .2126 * c.r + .7152 * c.g + .0722 * c.b;
     if (lum < .12) m.material.envMapIntensity = Math.max(m.material.envMapIntensity || 1, 1.6);

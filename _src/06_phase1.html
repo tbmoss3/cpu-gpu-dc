@@ -78,9 +78,8 @@ function buildMachine(){
   /* three fans, each inside a pale ring so the fan openings stand out against the dark shroud;
      the pale ring and hub are what make a real card's fans readable */
   for (const fx of [-3.4, 0, 3.4]){
-    gpuG.add(rbox(2.75, .22, 2.75, M.std(C.silver, {r:.45, m:.3}), fx, 1.2, 0, .08));
-    gpuG.add(cyl(.98, .98, .2, M.metal(C.dark), fx, 1.3, 0));
-    fan(gpuG, .92, fx, 1.46, 0, {rpm: 14, color:C.dark});
+    gpuG.add(rbox(2.75, .1, 2.75, M.std(C.black, {r:.6}), fx, 1.22, 0, .08));
+    fan(gpuG, .92, fx, 1.36, 0, {rpm: 14, color:C.copper, axis:'y'});
   }
   gpuG.add(box(12.6, .3, .22, M.metal(C.silver), 0, .3, -1.68));   // bright back-plate lip along the far edge
   addLabel(gpuG, 'GPU', -4.2, 2.7, 1.6);
@@ -104,9 +103,12 @@ function buildMachine(){
   const platters = group(0, .75, 0); hddG.add(platters);
   const platterMat = new THREE.MeshStandardMaterial({color:0xe6ebf2, roughness:.15, metalness:1});
   for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, platterMat, 0, i*.3, 0, 64));
-  const arm = group(2.1, 1.0, 0); hddG.add(arm);
-  arm.add(box(2.2, .06, .35, M.metal(C.copper), -1.1, 0, 0));
-  arm.add(box(.5, .08, .18, M.std(C.black), -2.2, 0, 0));
+  /* actuator: a pivot post, a long arm and a slider with the read head at its tip; the head flies just above the platter */
+  const arm = group(2.1, 1.5, 0); hddG.add(arm);   // above the top platter (stack tops out at y=1.35)
+  arm.add(cyl(.28, .28, 1.1, M.metal(C.silver), 0, -.1, 0));
+  arm.add(box(2.6, .14, .4, M.std(C.black, {r:.5, m:.3}), -1.25, 0, 0));
+  arm.add(box(.62, .12, .3, M.std(C.hot, {r:.45, m:.25}), -2.5, -.05, 0));
+  arm.add(box(.16, .16, .16, M.glow(C.gold, {i:.9}), -2.78, -.14, 0));
   updaters.push((dt, t) => { platters.rotation.y += dt * 5; arm.rotation.y = Math.sin(t * .7) * .55; });
   addLabel(hddG, 'HDD', 0, 1.9, 3.9);
   register(hddG, DS.hdd);

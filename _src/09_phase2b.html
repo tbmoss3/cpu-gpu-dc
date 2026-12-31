@@ -28,6 +28,7 @@
   }
   const lastTouched = new Set();
   let steps = [], stepIdx = 0, playing = false, speed = 1, cyc = 0, acc = 0, harvard = false, starvedRate = 1;
+  let memLat = 1, waitSteps = 0, totalSteps = 0;
   const E = (b, k, hex) => core.lit(b, hex, k);
   function genSteps(){
     steps = [];
@@ -53,11 +54,15 @@
     } else {
       steps.push({ desc:'HALT: control unit stops fetching', run(){ off(); } });
     }
+    if (memLat > 1 && p.op !== 'HALT'){
+      const waits = Math.round((harvard ? 1 : 2) * (memLat - 1));
+      for (let i = 0; i < waits; i++) steps.push({ desc:`Wait: memory is slow (latency ${memLat}×, wait ${i + 1} of ${waits})`, isWait:true, run(){} });
+    }
     steps.push({ desc:'PC ← PC + 1  (advance to next instruction)', run(){ VM.pc += 1; mark('PC'); off(); } });
   }
   let lastDesc = '', cycT0 = 0, cycAtT0 = 0;
   window.__cgdc.cycleRate = () => { const n = performance.now(); const r = (cyc - cycAtT0) / ((n - cycT0) / 1000 || 1); cycT0 = n; cycAtT0 = cyc; return r; };
-  function advance(){ const s = steps[stepIdx]; if (!s) return false; s.run(); lastDesc = s.desc; cyc++; stepIdx++;
+  function advance(){ const s = steps[stepIdx]; if (!s) return false; s.run(); lastDesc = s.desc; cyc++; stepIdx++; totalSteps++; if (s.isWait) waitSteps++; expPaint();
     if (stepIdx >= steps.length){ if (VM.pc < 5){ genSteps(); stepIdx = 0; } else { playing = false; } } return true; }
   function doStep(dir){
     if (dir < 0){ if (cyc === 0) return; replayTo(cyc - 1); playing = false; return; }
@@ -67,12 +72,17 @@
     syncBtns();
   }
   function replayTo(target){
-    vmReset(); cyc = 0; stepIdx = 0; acc = 0; lastTouched.clear(); genSteps();
+    vmReset(); cyc = 0; stepIdx = 0; acc = 0; waitSteps = 0; totalSteps = 0; lastTouched.clear(); genSteps();
     while (cyc < target) advance();
     offAll(); refresh(VM.mar); panel();
     $id('hint').textContent = target === 0 ? 'Press Play or Step' : `Cycle ${cyc}`;
   }
   function offAll(){ core.pA.on = core.pC.on = core.pD.on = false; E(busA, 0); E(busC, 0); E(busD, 0); aluGl.material.opacity = 0; }
+  function expPaint(){
+    const el = $id('x-out'); if (!el) return;
+    const share = totalSteps ? Math.round(waitSteps / totalSteps * 100) : 0;
+    el.innerHTML = `Time waiting for memory: <b>${share}%</b> of steps` + (harvard ? ' <span class="muted">(Harvard: fetch and data overlap)</span>' : '');
+  }
   function syncBtns(){ const b = $id('c-play'); if (b) b.textContent = playing ? '❚❚ Pause' : '▶ Play'; }
   updaters.push((dt) => { if (playing){ acc += wallDt() * speed * 2.5 * starvedRate; while (acc > 1 && playing){ acc -= 1; doStep(1); } } });
 
@@ -81,13 +91,15 @@
     $id('controls').innerHTML = `<button class="btn primary" id="c-play">▶ Play</button>
       <button class="btn" id="c-step">Step</button><button class="btn" id="c-back">‹ Back</button><button class="btn" id="c-reset">Reset</button>
       <div class="speed">Speed <input type="range" id="c-speed" min="0.25" max="4" step="0.25" value="1"><span id="c-spd">1×</span></div>
-      <div class="seg"><button id="c-vn" class="on">Von Neumann</button><button id="c-hv">Harvard</button></div>`;
+      <div class="seg"><button id="c-vn" class="on">Von Neumann</button><button id="c-hv">Harvard</button></div>
+      <div class="exp" id="x-panel"></div>`;
     $id('c-play').onclick = () => { if (!playing && VM.pc >= 5 && stepIdx >= steps.length) replayTo(0); playing = !playing; syncBtns(); };
     $id('c-step').onclick = () => { playing = false; doStep(1); };
     $id('c-back').onclick = () => { playing = false; doStep(-1); };
     $id('c-reset').onclick = () => { playing = false; replayTo(0); };
     $id('c-speed').oninput = e => { speed = +e.target.value; $id('c-spd').textContent = speed + '×'; };
     $id('c-hv').onclick = () => setArch(true); $id('c-vn').onclick = () => setArch(false);
+    expPaint();
   }
   /* Harvard toggle: data memory becomes a physically separate block with its own bus */
   let dcell = null, dataBlk = null, busD2 = null, pD2 = null;
@@ -104,6 +116,6 @@
       pD2 = packetStream(busD2, [[5, 1.3, -2.5], [-6.4, 1.3, -2.5]], {color:C.green, n:10, speed:0, size:.1}); pD2.on = false;
     }
     if (dataBlk){ dataBlk.visible = hv; busD2.visible = hv; }
-    const st = playing; playing = false; replayTo(cyc); playing = st; syncBtns();
+    const st = playing; playing = false; if (VM.pc >= 5){ VM.pc = 0; cyc = 0; } replayTo(cyc); playing = st; syncBtns(); expPaint();
     $id('hint').textContent = hv ? 'Harvard mode: instructions and data have separate memories and buses, so fetch and data access can overlap.' : 'Von Neumann mode: one memory and one bus for both instructions and data.';
   }

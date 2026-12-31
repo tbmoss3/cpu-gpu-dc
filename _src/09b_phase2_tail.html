@@ -8,7 +8,10 @@
   /* ---- von Neumann bottleneck meter (simulated) ---- */
   let demand = 0, supply = 0, starve = false;
   const bnSub = $id('bn-sub'); if (bnSub) bnSub.innerHTML = 'Memory traffic, simulated ' + sim();
-  if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<button class="btn ghost-btn" id="bn-starve" style="width:auto;margin:8px 0 0;padding:7px 12px">Starve the CPU</button>');
+    (function(){ const xp = $id('x-panel'); if (xp && $id('bottleneck')) { xp.remove(); xp.id = 'x-exp'; $id('bottleneck').appendChild(xp);
+    xp.innerHTML = '<span class="exp-t">Experiment ' + sim() + '</span><label>Memory latency <input type="range" id="x-lat" min="1" max="8" step="1" value="' + memLat + '"><span id="x-latv">' + memLat + '×</span></label><span id="x-out" class="exp-o"></span>'; } })();
+  (function(){ const sl = $id('x-lat'); if (sl) sl.oninput = () => { memLat = +sl.value; $id('x-latv').textContent = memLat + '×'; playing = false; VM.pc = 0; replayTo(0); expPaint(); }; })();
+if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<button class="btn ghost-btn" id="bn-starve" style="width:auto;margin:8px 0 0;padding:7px 12px">Starve the CPU</button>');
   $id('bn-starve').onclick = () => { starve = !starve; $id('bn-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; if (!playing){ replayTo(0); playing = true; syncBtns(); } };
   updaters.push((dt) => {
     const cap = harvard ? 160 : 100;                           // Harvard: separate code/data paths, so no bus conflicts

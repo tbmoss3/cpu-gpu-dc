@@ -65,6 +65,10 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:130px;height:4px
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #062016}
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #062016}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#controls .exp,#bottleneck .exp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--muted)}
+#controls .exp-t,#bottleneck .exp-t{color:var(--text);font-weight:600}
+#controls .exp label,#bottleneck .exp label{display:flex;align-items:center;gap:8px}
+#controls .exp-o b,#bottleneck .exp-o b{color:var(--warn)}
 .seg button{padding:8px 12px;font-size:13px;font-weight:600;color:var(--muted)}
 .seg button.on{background:var(--panel2);color:var(--accent)}
 #tourbox{right:16px;bottom:16px;width:min(380px,calc(100% - 32px))}

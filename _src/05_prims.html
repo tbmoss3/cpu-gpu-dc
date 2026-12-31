@@ -52,5 +52,7 @@ function fan(parent, r, x, y, z, {color=C.grey, rpm=18, axis='z'} = {}){
     b.rotation.z = i / 9 * Math.PI * 2; b.rotation.x = .55; g.add(b);
   }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r*.06, 8, 32), M.metal(C.dark)); if (axis==='z') ring.rotation.x = 0; g.add(ring);
-  updaters.push((dt) => { g.rotation.z += dt * rpm; }); parent.add(g); return g;
+  /* a fan built for a flat surface (axis 'y'): turn the whole fan so its blades lie in the horizontal plane */
+  if (axis === 'y'){ const inner = group(); while (g.children.length) inner.add(g.children[0]); g.add(inner); inner.rotation.x = -Math.PI / 2; }
+  updaters.push((dt) => { g.rotation[axis === 'y' ? 'y' : 'z'] += dt * rpm; }); parent.add(g); return g;
 }

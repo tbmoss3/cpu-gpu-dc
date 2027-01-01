@@ -1,7 +1,7 @@
 
 /* =====================================================================
    PHASE 2 — THE VON NEUMANN CYCLE
-   A tiny teaching machine: 16 words of memory, 8 registers, 4 flags.
+   A tiny teaching machine: 32 words of memory, 5 general registers, 4 special registers.
    Program: ADDI R1, 5 ; ADDI R2, 7 ; ADD R3, R1, R2 ; STORE [20], R3
    Stored-program: code and data share one memory. Harvard mode splits it.
    ===================================================================== */
@@ -19,9 +19,14 @@ const OPCODE = { ADDI:'0010', ADD:'0001', STORE:'0011', HALT:'1111' };
 function bin(n, w){ return n.toString(2).padStart(w, '0'); }
 function encodeInstr(i){
   const p = VM.prog[i];
+  /* 16-bit teaching encodings:
+     ADDI  opcode4 rd3 unused1 imm8
+     ADD   opcode4 rd3 rs3 rt3 unused3
+     STORE opcode4 addr5 rs3 unused4
+     HALT  opcode4 unused12 */
   if (p.op === 'ADDI') return OPCODE.ADDI + bin(+p.rd.slice(1), 3) + '0' + bin(p.a, 8);
-  if (p.op === 'ADD')   return OPCODE.ADD  + bin(+p.rd.slice(1), 3) + bin(+p.rs.slice(1), 3) + bin(+p.rt.slice(1), 3) + '0';
-  if (p.op === 'STORE') return OPCODE.STORE + bin(p.addr, 5) + bin(+p.rs.slice(1), 3) + '0';
+  if (p.op === 'ADD')   return OPCODE.ADD  + bin(+p.rd.slice(1), 3) + bin(+p.rs.slice(1), 3) + bin(+p.rt.slice(1), 3) + '000';
+  if (p.op === 'STORE') return OPCODE.STORE + bin(p.addr, 5) + bin(+p.rs.slice(1), 3) + '0000';
   return OPCODE.HALT + '0'.repeat(12);
 }
 function vmReset(){
@@ -39,7 +44,7 @@ function buildCycle(){
   for (let a = 0; a < 32; a++){
     const c = group(0, (15 - a) * .55, 0); memG.add(c);
     const m = box(2.6, .48, 1.6, M.std(0x1b2b40, {r:.5}), 0, 0, 0); c.add(m); cells.push(m);
-    addLabel(c, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'});
+    if (a < 5 || a === 20) addLabel(c, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, 0, 0, .95, {size:11, bg:'rgba(7,9,13,.82)'});
   }
   addLabel(memG, 'MEMORY  (code and data in one place)', 0, 9.6, 0, {size:12});
   register(memG, { name:'Memory', sub:'stored program', what:'All 32 words hold instructions and data alike. Words 0–4 are the program; word 20 holds the result. Because they share one bus, the CPU can never read an instruction and a data word in the same trip — the von Neumann bottleneck.', why:'One memory for code and data is what makes a computer general-purpose: a program is just data, so it can be loaded, saved and even modified like any other data.', specs:[['Words','32'],['Word width','16 bits (teaching machine)'],['Program','5 instructions at 0–4'],['Data','result stored at address 20']], sits:'Left side. The memory address register selects which word the bus reads.', src:[SRC.sdm] });

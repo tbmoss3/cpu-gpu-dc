@@ -1,9 +1,12 @@
 
   genSteps(); offAll(); refresh(-1); panel(); drawCtl();
   $id('state-panel').classList.remove('hide'); $id('clockbox').classList.remove('hide'); $id('bottleneck').classList.remove('hide');
-  Object.assign(current, { memG, cpu, busA, busD, busC, cu, alu, replayTo, stepN(n){ playing = false; for (let i = 0; i < n; i++) doStep(1); }, play(){ playing = true; speed = 1; syncBtns(); } });
+  Object.assign(current, { memG, cpu, busA, busD, busC, cu, alu, replayTo, stepN(n){ playing = false; for (let i = 0; i < n; i++) doStep(1); }, play(){ playing = true; speed = 1; syncBtns(); }, starve(){ if (!starve) $id('bn-starve').click(); }, stall: () => parseFloat(($id('bn-stall')||{}).textContent) || 0 });
+  window.__cgdc.cycle = () => current;
+  window.__cgdc.mem = a => VM.mem[a];
   // slightly elevated frontal view: this scene is a flat diagram, so keep the buses parallel and readable
-  flyTo(new THREE.Vector3(7, 13, 40), new THREE.Vector3(7, 5, 0), .01);   // pulled back + shifted right: the left third of the stage holds the register/memory panel
+  if (innerWidth < 640) flyTo(new THREE.Vector3(2, 10, 28), new THREE.Vector3(0, 4.5, 0), .01);
+  else flyTo(new THREE.Vector3(7, 13, 40), new THREE.Vector3(7, 5, 0), .01);   // pulled back + shifted right: the left third of the stage holds the register/memory panel
 
   /* ---- von Neumann bottleneck meter (simulated) ---- */
   let demand = 0, supply = 0, starve = false;
@@ -13,12 +16,15 @@
   (function(){ const sl = $id('x-lat'); if (sl) sl.oninput = () => { memLat = +sl.value; $id('x-latv').textContent = memLat + '×'; playing = false; VM.pc = 0; replayTo(0); expPaint(); }; })();
 if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<button class="btn ghost-btn" id="bn-starve" style="width:auto;margin:8px 0 0;padding:7px 12px">Starve the CPU</button>');
   $id('bn-starve').onclick = () => { starve = !starve; $id('bn-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; if (!playing){ replayTo(0); playing = true; syncBtns(); } };
+  if (!$id('c-starve')) $id('controls').insertAdjacentHTML('beforeend', '<button class="btn" id="c-starve">Starve the CPU</button>');
+  $id('c-starve').onclick = () => { $id('bn-starve').click(); $id('c-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; };
   updaters.push((dt) => {
     const cap = harvard ? 160 : 100;                           // Harvard: separate code/data paths, so no bus conflicts
-    const want = playing ? (starve ? 100 : 55) : 4;
+    const waitShare = totalSteps ? waitSteps / totalSteps : 0;
+    const want = playing ? (starve ? 140 : 55 + waitShare * 70) : 4;
     demand += (want - demand) * Math.min(1, dt * 3);
-    supply += (Math.min(demand, cap) - supply) * Math.min(1, dt * 3);
-    const stall = Math.max(0, demand - supply);
+    supply += (Math.min(demand, cap) * (1 - waitShare * 0.65) - supply) * Math.min(1, dt * 3);
+    const stall = Math.max(Math.max(0, demand - supply), playing ? waitShare * 100 : 0);
     $id('bn-demand').textContent = Math.round(demand) + ' %'; $id('bn-d').style.width = Math.min(100, demand) + '%';
     $id('bn-supply').textContent = Math.round(supply) + ' %'; $id('bn-s').style.width = Math.min(100, supply) + '%';
     $id('bn-stall').textContent = Math.round(stall) + ' %'; $id('bn-st').style.width = Math.min(100, stall) + '%';
@@ -31,6 +37,17 @@ if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<butto
     cells.forEach(m => { if (bad && m.material.emissiveIntensity > 0){ m.material.emissive.setHex(C.hot); } });
   });
 }
+addScene({ id:'machine', label:'The computer', phase:'Phase 1', phaseDesc:'every part of a desktop computer', build: buildMachine,
+  panel(){ return dsPanel(DS.motherboard, 'Click any part in the scene to open its data sheet. Colored dots moving along the board are data on the buses.'); },
+  tour(){ tour.start([
+    { t:'The motherboard', x:'The city plan. Every part plugs into it, and the copper traces inside carry address, data and control signals.', obj: current.boardG },
+    { t:'The CPU', x:'The part that thinks. It fetches, decodes and executes instructions — billions per second.', obj: current.cpuG },
+    { t:'Cooling', x:'Nearly all the electricity a chip uses becomes heat. The heat spreader, heatsink and fan move it into the air.', obj: current.cooler },
+    { t:'Memory', x:'DRAM stores bits as charge on tiny capacitors. The pulsing you see is refresh: every cell is read and rewritten before it leaks away.', obj: current.ramG },
+    { t:'The GPU', x:'Thousands of small cores running the same math on huge batches of data. That is also why it trains neural networks.', obj: current.gpuG },
+    { t:'Storage', x:'NVMe SSD (no moving parts, microseconds) versus a hard disk (spinning platters, milliseconds).', obj: current.hddG },
+    { t:'Power and I/O', x:'The PSU feeds 12 V to voltage regulators that step it down to ~1 V for the CPU. USB and Ethernet bring the outside world in.', obj: current.ioG },
+  ]); } });
 addScene({ id:'cycle', label:'Von Neumann cycle', phase:'Phase 2', phaseDesc:'fetch · decode · execute · write-back', build: buildCycle,
   panel(){ return `<h1>The von Neumann cycle</h1><p class="lead">fetch → decode → execute → write-back</p>
     <p>A small program sits in memory as binary. Press <b>Play</b> or <b>Step</b> and watch the program counter (PC) walk through it: each step lights one bus and updates the register panel. ${sim()}</p>
@@ -47,15 +64,3 @@ addScene({ id:'cycle', label:'Von Neumann cycle', phase:'Phase 2', phaseDesc:'fe
     { t:'The whole program', x:'The rest runs: two more instructions and a store back to memory. Press Play any time.', obj: current.cpu, run(){ current.play(); }, dwell: 9000 },
   ]); } });
 
-/* ---- register the Phase 1 machine scene ---- */
-addScene({ id:'machine', label:'The computer', phase:'Phase 1', phaseDesc:'every part of a desktop computer', build: buildMachine,
-  panel(){ return dsPanel(DS.motherboard, 'Click any part in the scene to open its data sheet. Colored dots moving along the board are data on the buses.'); },
-  tour(){ tour.start([
-    { t:'The motherboard', x:'The city plan. Every part plugs into it, and the copper traces inside carry address, data and control signals.', obj: current.boardG },
-    { t:'The CPU', x:'The part that thinks. It fetches, decodes and executes instructions — billions per second.', obj: current.cpuG },
-    { t:'Cooling', x:'Nearly all the electricity a chip uses becomes heat. The heat spreader, heatsink and fan move it into the air.', obj: current.cooler },
-    { t:'Memory', x:'DRAM stores bits as charge on tiny capacitors. The pulsing you see is refresh: every cell is read and rewritten before it leaks away.', obj: current.ramG },
-    { t:'The GPU', x:'Thousands of small cores running the same math on huge batches of data. That is also why it trains neural networks.', obj: current.gpuG },
-    { t:'Storage', x:'NVMe SSD (no moving parts, microseconds) versus a hard disk (spinning platters, milliseconds).', obj: current.hddG },
-    { t:'Power and I/O', x:'The PSU feeds 12 V to voltage regulators that step it down to ~1 V for the CPU. USB and Ethernet bring the outside world in.', obj: current.ioG },
-  ]); } });

@@ -4,21 +4,26 @@
   function drawLabel(l, txt, {font = '600 26px ui-sans-serif,system-ui,sans-serif', color = '#5ee1a0'} = {}){
     if (!l || l.userData.txt === txt) return;           // only redraw when the text changes
     l.userData.txt = txt;
-    const cv = l.material.map.image, ctx = cv.getContext('2d'); cv.width = cv.width; ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
+    const cv = l.material.map.image, ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = 'rgba(7,9,13,.82)'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
     ctx.fillText(txt, 8, cv.height / 2); l.material.map.needsUpdate = true;
   }
   function setVal(g, txt, color='#5ee1a0'){ drawLabel(g.userData.val, txt, {color}); }
   function refresh(hot){
-    setVal(rPC, dec(VM.pc)); setVal(rIR, bin(VM.ir, 16).slice(0, 8)); setVal(rMAR, dec(VM.mar)); setVal(rMDR, bin(VM.mdr, 8));
+    setVal(rPC, dec(VM.pc)); setVal(rIR, bin(VM.ir, 16)); setVal(rMAR, dec(VM.mar)); setVal(rMDR, bin(VM.mdr, 16));
     rRegs.forEach((g, i) => setVal(g, dec(VM.reg[RN[i]])));
     cells.forEach((m, a) => {
-      const l = m.parent.children[1];
-      const col = a === VM.mar ? '#5ee1a0' : (a < 5 ? '#c6cfda' : '#7f8b99');
-      drawLabel(l, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, {font:'600 18px ui-monospace,monospace', color: col});
+      const l = m.parent.children.find(ch => ch.isSprite);
+      if (l){
+        const col = a === VM.mar ? '#5ee1a0' : (a < 5 ? '#c6cfda' : '#7f8b99');
+        drawLabel(l, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, {font:'600 18px ui-monospace,monospace', color: col});
+      }
       const hotNow = a === hot;
       if (m.userData.hot !== hotNow){ m.userData.hot = hotNow; m.material.emissive.setHex(hotNow ? C.green : 0); m.material.emissiveIntensity = hotNow ? .8 : 0; }
     });
-    if (harvard && dcell) drawLabel(dcell.parent.children[1], `20  ${bin(VM.mem[20], 16)}`, {font:'600 18px ui-monospace,monospace'});
+    if (harvard && dcell){ const l = dcell.parent.children.find(ch => ch.isSprite); if (l) drawLabel(l, `20  ${bin(VM.mem[20], 16)}`, {font:'600 18px ui-monospace,monospace'}); }
   }
   function panel(){
     $id('reg-grid').innerHTML = ['PC','IR','MAR','MDR', ...RN].map(k => `<div class="${lastTouched.has(k) ? 'hot' : ''}"><span>${k}</span><span>${k === 'PC' ? dec(VM.pc) : k === 'IR' ? '0x' + VM.ir.toString(16).toUpperCase().padStart(4,'0') : k === 'MAR' ? dec(VM.mar) : k === 'MDR' ? '0x' + VM.mdr.toString(16).toUpperCase().padStart(4,'0') : dec(VM.reg[k])}</span></div>`).join('');
@@ -69,6 +74,7 @@
     if (VM.pc >= 5 && stepIdx >= steps.length){ playing = false; syncBtns(); return; }
     if (!advance()){ playing = false; syncBtns(); return; }
     refresh(VM.mar); panel(); $id('hint').textContent = `Cycle ${cyc} — ${lastDesc}`;
+    const phase = $id('phase-label'); if (phase){ const stage = lastDesc.includes(':') ? lastDesc.split(':')[0] : (lastDesc.startsWith('PC') ? 'Advance' : lastDesc.startsWith('Wait') ? 'Wait' : lastDesc.startsWith('HALT') ? 'Halt' : 'Cycle'); phase.querySelector('.t').textContent = stage; phase.querySelector('.d').textContent = lastDesc; }
     syncBtns();
   }
   function replayTo(target){
@@ -109,7 +115,7 @@
       dataBlk = group(0, 0, -5); memG.add(dataBlk);
       const c = group(0, (15 - 20) * .55, 0); dataBlk.add(c);
       dcell = box(2.6, .48, 1.6, M.std(0x14202e, {r:.5})); c.add(dcell);
-      const l = addLabel(c, '', 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'}); c.add(l);
+      addLabel(c, '20  0000000000000000', 0, 0, .95, {size:11, bg:'rgba(7,9,13,.82)'});
       addLabel(dataBlk, 'DATA MEMORY  (separate chip)', 0, -2.6, 0, {size:12});
       busD2 = group(); world.add(busD2); busD2.add(box(11, .22, .5, M.std(0x3b4a5c), -1, 1.3, -2.5));
       addLabel(busD2, 'DATA BUS (separate)', -1, .55, 0, {size:10, bg:'rgba(0,0,0,0)'});

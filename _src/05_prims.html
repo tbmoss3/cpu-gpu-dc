@@ -14,6 +14,22 @@ function cyl(rt, rb, h, mat, x=0, y=0, z=0, seg=24){ const m = new THREE.Mesh(ne
 function plane(w, h, mat, x=0, y=0, z=0){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); return m; }
 function addLabel(parent, text, x, y, z, opts){ const s = makeLabel(text, opts); s.position.set(x, y, z); parent.add(s); return s; }
 function group(x=0, y=0, z=0){ const g = new THREE.Group(); g.position.set(x, y, z); return g; }
+/* repeated boxes as one instanced mesh: one draw call instead of one per part */
+function instancedBoxes(parent, items, mat){
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const inst = new THREE.InstancedMesh(geo, mat, items.length);
+  const d = new THREE.Object3D();
+  items.forEach((it, i) => {
+    d.position.set(it.x, it.y, it.z);
+    d.scale.set(it.w, it.h, it.d);
+    d.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+    d.updateMatrix();
+    inst.setMatrixAt(i, d.matrix);
+  });
+  inst.instanceMatrix.needsUpdate = true;
+  inst.castShadow = false; inst.receiveShadow = true; inst.frustumCulled = false;
+  parent.add(inst); return inst;
+}
 
 /* animated packet stream along a curve of points */
 function packetStream(parent, pts, {color=C.green, n=14, speed=1.2, size=.14, loop=true} = {}){

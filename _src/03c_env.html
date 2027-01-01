@@ -12,7 +12,7 @@ function studioFloor(size = 90){
   const grad = g.createRadialGradient(128, 128, 8, 128, 128, 128);
   grad.addColorStop(0, '#5c6b80'); grad.addColorStop(.42, '#3a4558'); grad.addColorStop(.78, '#1b2230'); grad.addColorStop(1, '#0a0d13');
   g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.userData.shared = true;
   /* The floor is drawn in two layers, because it covers most of the screen and lighting it per pixel
      is the single most expensive thing in the scene:
        1. an unlit gradient backdrop (cheap), and

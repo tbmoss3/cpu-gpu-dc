@@ -10,19 +10,23 @@ function buildDataCenter(){
   register(hall, DS.dc_row); addLabel(hall, 'Data center hall', 0, .5, 17.2, {size:16});
 
   const racks = [], ledStrips = [];
+  const computeItems = [], switchItems = [];
   for (let r = 0; r < ROWS; r++){
     const row = group(0, 0, -10 + r * 10); hall.add(row);
     for (let i = 0; i < PER; i++){
       const rk = group(-20 + i * 8, 0, 0); row.add(rk);
-      rk.add(box(3.2, 9, 1.6, M.std(0x151b23, {r:.6}), 0, 4.5, 0));                 // cabinet
-      for (let t = 0; t < 18; t++) rk.add(box(2.9, .32, 1.3, M.std(0x1f2a36, {r:.5}), 0, .6 + t * .42, 0));   // compute trays
-      for (let t = 0; t < 9; t++)  rk.add(box(2.9, .32, 1.3, M.std(0x23303d), 0, 8.2 - t * .3, 0));          // NVLink switch trays
+      rk.add(box(3.2, 9, 1.6, M.std(0x151b23, {r:.6}), 0, 4.5, 0));
+      const rx = -20 + i * 8, rz = -10 + r * 10;
+      for (let t = 0; t < 18; t++) computeItems.push({w:2.9, h:.28, d:1.35, x:rx, y:.55 + t * .38, z:rz});
+      for (let t = 0; t < 9; t++)  switchItems.push({w:2.9, h:.22, d:1.35, x:rx, y:7.55 + t * .26, z:rz});
       const strip = box(.08, 8.4, .08, M.glow(C.warn, {i:.5}), 1.64, 4.5, .7); rk.add(strip); ledStrips.push(strip);
       addLabel(rk, `R${r + 1}-${i + 1}`, 0, 9.6, 0, {size:14});
       register(rk, DS.dc_rack); racks.push(rk);
     }
     const pipe = cyl(.16, .16, PER * 8 - 2, M.metal(C.blue), 0, .35, 2.2, 12); pipe.rotation.z = Math.PI / 2; row.add(pipe);
   }
+  instancedBoxes(hall, computeItems, M.std(0x2a3a4c, {r:.45, m:.25}));
+  instancedBoxes(hall, switchItems, M.std(0x3a5168, {r:.4, m:.3}));
   const cdus = [];
   for (let r = 0; r < ROWS; r++){
     const c = group(24, 0, -10 + r * 10); hall.add(c); c.add(box(2.6, 5, 2, M.std(0x1c2733)));
@@ -31,7 +35,9 @@ function buildDataCenter(){
   }
   const spine = group(0, 0, 6); hall.add(spine);
   spine.add(box(46, 1.2, 2.2, M.std(0x1a2330)));
-  for (let i = 0; i < 12; i++) spine.add(box(1.6, .9, 1.6, M.glow(C.teal, {i:.25}), -21 + i * 3.8, 1.05, 0));
+  const spines = [];
+  for (let i = 0; i < 12; i++) spines.push({w:1.6, h:.9, d:1.6, x:-21 + i * 3.8, y:1.05, z:0});
+  instancedBoxes(spine, spines, M.glow(C.teal, {i:.25}));
   addLabel(spine, 'Network fabric — spine / leaf switches', 0, 2.6, 0, {size:11});
   register(spine, DS.dc_network);
   const sub = group(-30, 0, 0); hall.add(sub); sub.add(box(5, 2.4, 3, M.std(0x2a303a))); sub.add(cyl(.2, .2, 5, M.metal(C.silver), 0, 3.5, 0));
@@ -67,11 +73,9 @@ function buildDataCenter(){
     const inf = m === 'inference', trn = m === 'training';
     reqIn.on = tokOut.on = toRack.on = inf;
     fw.forEach(f => f.on = trn); bw.forEach(f => f.on = trn); grad.forEach(f => { f.on = trn; f.speed = 2.2; });
-    if (m === 'overview') framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.2, 1.4);
-    if (inf) flyTo(new THREE.Vector3(8, 9, 26), new THREE.Vector3(0, 3, 4), 1.5);
-    if (trn) flyTo(new THREE.Vector3(0, 26, 24), new THREE.Vector3(0, 2, -2), 1.5);
-    if (m === 'cooling') flyTo(new THREE.Vector3(30, 10, 12), new THREE.Vector3(22, 3, -2), 1.5);
+    framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.25, 1.2);
     $id('hint').textContent = MODE_TEXT[m];
+    if (typeof dcPanel === 'function') setPanel(dcPanel(m));
   }
   dcTabs.onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
   updaters.push((dt, t) => {
@@ -88,25 +92,31 @@ function buildDataCenter(){
   framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.2, .01);
 }
 
-addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:'how a DC serves an LLM response', build: buildDataCenter,
-  panel(){ return `<h1>Inside a data center</h1><p class="lead">from a prompt to a trained model</p>
-    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons at the left of the scene to switch between <b>Inference</b>, <b>Training</b> and <b>Power &amp; cooling</b>. Flow animations are ${sim()}.</p>
-    <h2>Inference: answering a prompt</h2><ol>
+function dcPanel(mode){
+  const intro = `<h1>Inside a data center</h1><p class="lead">from a prompt to a trained model</p>
+    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons at the left of the scene to switch modes. Flow animations are ${sim()}.</p>`;
+  const inference = `<h2>Inference: answering a prompt</h2><ol>
     <li><b>Your text arrives</b> at the load balancer / API gateway over the internet.</li>
     <li><b>It is turned into tokens</b> — integer IDs from a vocabulary — and embedded into vectors.</li>
     <li><b>The weights are already in GPU memory</b> (HBM). A large model is split across many GPUs, which is why serving it needs whole racks.</li>
     <li><b>Forward pass</b>: the tokens flow through dozens of transformer layers, each multiplying by weight matrices.</li>
     <li><b>Sampling</b>: the output is a probability for every token in the vocabulary; the next token is chosen and appended.</li>
     <li><b>Repeat</b> — one token at a time, which is why long answers take longer.</li></ol>
-    <p>Two phases with different economics. The first token pays the <b>prefill</b> cost (processing the whole prompt). Each later token is a <b>decode</b> step: it reads all the weights but does little math, so it is limited by memory bandwidth rather than compute. That is why data center GPUs chase HBM bandwidth.</p>
-    <h2>Training: how the model got that way</h2><ol>
+    <p>The first token pays the <b>prefill</b> cost. Each later token is a <b>decode</b> step, limited by memory bandwidth rather than compute.</p>`;
+  const training = `<h2>Training: how the model got that way</h2><ol>
     <li><b>Forward pass</b> on a batch of examples (green, rising).</li>
     <li><b>Loss</b> — compare the prediction with the real next token.</li>
     <li><b>Backward pass</b> (orange, falling): the chain rule gives a gradient for every weight.</li>
-    <li><b>All-reduce</b> (violet): every GPU exchanges gradients with every other so the copies stay identical. This is the step that needs NVLink inside the rack and InfiniBand or Ethernet between racks.</li>
-    <li><b>Optimizer step</b>: nudge every weight against its gradient. Repeat, trillions of times.</li></ol>
-    <h2>Why a data center and not one PC</h2><p>The weights, gradients and optimizer state of a frontier model far exceed what one GPU holds, so the model is split across thousands of GPUs that must behave as one.</p>
-    <div class="src"><b>Sources</b><ul><li>${SRC.gb200}</li></ul></div>`; },
+    <li><b>All-reduce</b> (violet): every GPU exchanges gradients so the copies stay identical.</li>
+    <li><b>Optimizer step</b>: nudge every weight against its gradient. Repeat, trillions of times.</li></ol>`;
+  const cooling = `<h2>Power and cooling</h2>
+    <p>Utility power enters at the substation and is carried to the racks. At roughly 120 kW per GB200 NVL72 rack, liquid loops move heat to a coolant distribution unit. Amber packets in this mode are power; the CDU labels mark the liquid loop. ${sim()}</p>`;
+  const overview = `<h2>Why a data center and not one PC</h2><p>The weights, gradients and optimizer state of a frontier model far exceed what one GPU holds, so the model is split across thousands of GPUs that must behave as one.</p>`;
+  const body = mode === 'inference' ? inference : mode === 'training' ? training : mode === 'cooling' ? cooling : overview + inference + training;
+  return intro + body + `<div class="src"><b>Sources</b><ul><li>${SRC.gb200}</li></ul></div>`;
+}
+addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:'how a DC serves an LLM response', build: buildDataCenter,
+  panel(){ return dcPanel(current && current.mode ? current.mode : 'overview'); },
   tour(){ tour.start([
     { t:'The hall', x:'Rows of racks in a hall. Cold coolant in, hot coolant out; the heat ends up outside the building.', obj: current.hall },
     { t:'One rack, one computer', x:'A GB200 NVL72 rack holds 72 GPUs and 36 CPUs joined by NVLink, so they act as a single accelerator.', obj: current.racks[7] },

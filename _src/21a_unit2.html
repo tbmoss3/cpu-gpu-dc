@@ -4,7 +4,7 @@ const UNIT2 = [
     goal:'follow one instruction from memory to a stored answer.',
     sections:[
       { h:'The idea', t:'A program is a list of {instruction} kept in memory. The processor walks through them one at a time. This is called the stored-program idea, and it is why one machine can run any program: a program is only data.' },
-      { h:'Fetch', t:'The processor looks at a counter called the program counter, which holds the {address} of the next instruction. It asks memory for the value at that address and puts the answer in a {register} called the instruction register. Then it adds one to the counter.' },
+      { h:'Fetch', t:'The processor looks at a counter called the program counter, which holds the {address} of the next instruction. It asks memory for the value at that address and puts the answer in a {register} called the instruction register. After the instruction finishes, it adds one to the counter.' },
       { h:'Decode', t:'The instruction is a pattern of bits. The control unit reads the pattern to work out what to do and which registers to use. In this scene the instructions have been made short so you can read them.' },
       { h:'Execute and write back', t:'The arithmetic unit carries out the maths. The answer is written into a register or sent back to memory. Then the whole loop starts again on the next instruction.' },
       { h:'The bottleneck', t:'In this design the instruction and the data travel on the same wires, so the processor cannot fetch an instruction and a number at the same moment. The processor often waits for memory. Press Starve the CPU to see this.' },

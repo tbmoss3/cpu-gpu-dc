@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rebuild and confirm index.html is current
+        run: |
+          python3 _src/build.py
+          git diff --exit-code -- index.html
+      - name: Check lessons
+        run: node tools/check_lessons.mjs
+      - name: Install smoke-test browser
+        run: |
+          npm install
+          npx playwright-core install chromium
+      - name: Headless smoke test
+        env:
+          CHROME: ''
+        run: |
+          CHROME=$(node -e "const {chromium}=require('playwright-core'); console.log(chromium.executablePath())")
+          export CHROME
+          node tools/smoke.mjs

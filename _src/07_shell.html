@@ -4,7 +4,9 @@
    ===================================================================== */
 const $id = s => document.getElementById(s);
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function sim(){ return '<span class="sim">simulated</span>'; }
+function sim(text){ return (text ? esc(text) + ' ' : '') + '<span class="sim">simulated</span>'; }
+function published(text){ return (text ? esc(text) + ' ' : '') + '<span class="pub">published</span>'; }
+function announce(msg){ const el = $id('status'); if (el) el.textContent = msg; }
 
 function dsPanel(d, intro){
   const specs = d.specs.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
@@ -42,24 +44,59 @@ $id('tour-prev').onclick = () => { tour.playing = false; tour.prev(); };
 $id('tour-next').onclick = () => { tour.playing = false; tour.next(); };
 $id('tour-next').dblclick = () => { tour.playing = true; tour.show(); };
 
+const TAB_ORDER = ['machine','cycle','datacenter','neuromorphic','pim','quantum','photonic','thermo','analog','dashboard'];
+function orderedScenes(){
+  return TAB_ORDER.map(id => scenes.find(s => s.id === id)).filter(Boolean).concat(scenes.filter(s => !TAB_ORDER.includes(s.id)));
+}
+function markTab(id){
+  document.querySelectorAll('#tabs button').forEach(b => {
+    const on = b.dataset.id === id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
+}
+function showLessons(){
+  tour.end();
+  markTab('lessons');
+  ['state-panel','clockbox','bottleneck','dc-tabs','controls'].forEach(i => $id(i).classList.add('hide'));
+  readme();
+  announce('Lessons and guided tour');
+  $id('panel').classList.remove('closed');
+}
 function showScene(id){
+  if (id === 'lessons'){ showLessons(); return; }
   const s = scenes.find(x => x.id === id); if (!s) return;
   current = s; tour.end();
   ['state-panel','clockbox','bottleneck','dc-tabs','controls'].forEach(i => $id(i).classList.add('hide'));
   $id('phase-label').querySelector('.t').textContent = s.phase; $id('phase-label').querySelector('.d').textContent = s.phaseDesc;
-  $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part';
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
-  /* on narrow screens the tab row scrolls sideways; bring the chosen tab into view */
-  const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
+  $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part · arrow keys move between parts';
+  markTab(id);
+  document.body.dataset.scene = id;
+  setSceneShadows(id !== 'datacenter');
   s.build();
-  setShadows(world);   /* realistic look: everything in the new scene casts and receives shadows */
+  setShadows(world);
   setPanel(s.panel());
+  announce(s.label);
 }
 function buildTabs(){
-  $id('tabs').innerHTML = scenes.map(s => `<button class="tab" data-id="${s.id}">${esc(s.label)}</button>`).join('');
+  const tabs = orderedScenes().map(s => `<button class="tab" role="tab" data-id="${s.id}" aria-selected="false">${esc(s.label)}</button>`).join('')
+    + `<button class="tab" role="tab" data-id="lessons" aria-selected="false">Lessons</button>`;
+  $id('tabs').innerHTML = tabs;
   $id('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showScene(b.dataset.id); });
+  $id('tabs').addEventListener('keydown', e => {
+    const buttons = [...$id('tabs').querySelectorAll('button')];
+    const i = buttons.indexOf(document.activeElement);
+    if (i < 0) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){
+      e.preventDefault();
+      const n = buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
+      n.focus();
+    }
+  });
 }
 $id('mpanel').onclick = () => $id('panel').classList.toggle('closed');
+$id('brand').onclick = () => showLessons();
 
 function readme(){
   setPanel(`<h1>README & guided tour</h1>
@@ -67,7 +104,7 @@ function readme(){
   <h2>How to use it</h2><ul>
   <li><b>Move:</b> drag to orbit, scroll or pinch to zoom, right-drag (two-finger drag) to pan.</li>
   <li><b>Inspect:</b> hover any part for its name; click it for a data sheet with real, sourced specs.</li>
-  <li><b>Scenes:</b> the tabs above switch between the machine, the von Neumann cycle, and the data center.</li>
+  <li><b>Scenes:</b> the tabs above switch between the machine, the von Neumann cycle, the data center, and the later computing scenes. The Lessons tab opens this page.</li>
   <li><b>Guided tour:</b> the camera flies stop by stop with narration. It pauses the moment you drag the view, so you can free-roam and then press Next to carry on.</li></ul>
   <h2>What is real and what is simulated</h2>
   <p>Every hardware number is a published specification with a named source listed at the bottom of its panel. Anything the app computes itself — clock timing, memory traffic, the bottleneck meter, inference and training flows — is tagged ${sim()}.</p>
@@ -82,7 +119,7 @@ function readme(){
   <li><b>Analog and bio-inspired:</b> Mythic M1. Samples are available.</li></ul>
   <p>The animations in these scenes are illustrative and are tagged ${sim()}. The comparison table shows a number only where the maker published one. Most cells say "not published" because no comparable figure exists.</p>
   <h2 id="lessons-h">Lessons</h2>
-  <p>Nineteen short lessons in six units. Each one explains one idea in plain language, points you at the part or scene it describes, and ends with two quick questions. Progress is saved in this browser only.</p>
+  <p>Twenty-four short lessons in six units. Each one explains one idea in plain language, points you at the part or scene it describes, and ends with two quick questions. Progress is saved in this browser only.</p>
   <div id="lesson-progress"></div>
   <h2>Guided tour</h2>
   <button class="big-btn" id="rm-tour">Start the guided tour</button>
@@ -90,7 +127,7 @@ function readme(){
   <li>The CPU model in the von Neumann scene is a simplified teaching machine, not any real processor. The concepts (program counter, instruction register, decode, ALU, write-back) follow real designs.</li>
   <li>Physical proportions are exaggerated for legibility, not to scale.</li>
   <li>Data center power and cooling figures are vendor-published values for NVIDIA GB200 NVL72; your facility will differ.</li></ul>
-  <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · No build step · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
+  <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
   $id('rm-tour').onclick = () => startTour();
   renderProgress();
 }

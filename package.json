@@ -1,0 +1,13 @@
+{
+  "name": "cpu-gpu-dc",
+  "private": true,
+  "description": "Interactive 3D explainer of a computer, the von Neumann cycle, and GPU data centers.",
+  "scripts": {
+    "build": "python3 _src/build.py",
+    "check:lessons": "node tools/check_lessons.mjs",
+    "test": "npm run build && npm run check:lessons && node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

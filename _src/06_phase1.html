@@ -1,163 +1,161 @@
-
 /* =====================================================================
    PHASE 1 — THE MACHINE. One motherboard scene; each part is clickable.
    ===================================================================== */
-
-function buildChipGrid(parent, cols, rows, w, h, color, y, z0, zStep, xOff){
-  const parts = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
-    const m = box(w, h, zStep * .62, M.std(C.black, {r:.4}), xOff, y + r * (h + .04), z0 + c * zStep);
-    parent.add(m); parts.push(m);
-  }
-  return parts;
-}
 
 function buildMachine(){
   clearWorld(); grid.visible = true;
 
   /* ---- motherboard ---- */
   const boardG = group(); world.add(boardG);
-  /* circuit-board surface drawn with traces, pads and printed labels, as on a real board */
   const pcbMat = new THREE.MeshStandardMaterial({map:pcbTexture(), roughness:.62, metalness:.25});
   boardG.add(rbox(24, .3, 19, pcbMat, 0, 0, 0, .08));
-  // bus traces
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, -6.6 + i*.2], [10, .2, -6.6 + i*.2], C.gold, .022);
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, 5.2 + i*.2], [10, .2, 5.2 + i*.2], C.gold, .022);
-  // chipset heatsink
   const chip = group(5.5, 0, 4.2); boardG.add(chip);
   chip.add(box(3, .5, 3, M.metal(C.dark), 0, .4, 0));
   chip.add(box(2.4, .2, 2.4, M.std(C.grey), 0, .75, 0));
-  addLabel(chip, 'Chipset', 0, 1.4, 0);
-  register(boardG, DS.motherboard); addLabel(boardG, 'Motherboard', -7.5, .6, 9.4);
+  addLabel(chip, 'Chipset', 0, 1.55, 0);
+  register(chip, DS.chipset);
+  register(boardG, DS.motherboard); addLabel(boardG, 'Motherboard', -9.2, .7, 8.6);
 
-  /* ---- CPU (socket + IHS + die under lid) ---- */
+  /* ---- CPU ---- */
   const cpuG = group(-4.5, 0, -3); world.add(cpuG);
   cpuG.add(box(3.7, .1, 3.7, M.metal(C.gold), 0, .2, 0));
   cpuG.add(box(3.3, .16, 3.3, M.std(C.plastic, {r:.5}), 0, .33, 0));
   const die = box(1.7, .08, 1.7, M.std(C.die, {r:.3, m:.6}), 0, .44, 0); cpuG.add(die);
   const ihs = rbox(2.7, .16, 2.7, new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.2, metalness:1}), 0, .56, 0, .05); cpuG.add(ihs);
-  /* the lid is lifted a little to one side so the die underneath can be seen */
   ihs.position.x = 1.9; ihs.rotation.z = .04;
-  register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', 0, 1.0, 2.3);
-  // cooler
+  register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', -1.6, 1.15, 2.5);
   const cooler = group(-4.5, 0, -3); world.add(cooler);
   cooler.add(cyl(1.45, 1.45, .22, M.metal(C.copper), 0, .82, 0));
   const finMat = new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.18, metalness:1});
-  for (let i = 0; i < 13; i++) cooler.add(rbox(2.5, 1.05, .07, finMat, 0, 1.5, -1.25 + i*.21, .02));
+  const fins = [];
+  for (let i = 0; i < 13; i++) fins.push({w:2.5, h:1.05, d:.07, x:0, y:1.5, z:-1.25 + i*.21});
+  instancedBoxes(cooler, fins, finMat);
   cooler.add(cyl(.42, .42, .18, M.std(C.dark), 0, 2.15, 0));
-  fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9});
-  register(cooler, DS.cooling); addLabel(cooler, 'Cooling', 0, 3.3, 0);
-  // heat particles from cooler
-  const heat = heatParticles(cooler, [[0, 2.3, 0], [0, 4.2, .4], [.4, 5.5, .6]], 40);
-  // CPU <-> RAM and CPU <-> GPU packets
-  const busRam = packetStream(world, [[-2.7, .6, -3], [0, .6, -3], [1.45, .6, -3]], {color:C.blue, n:8, speed:1.6, size:.11});
-  const busGpu = packetStream(world, [[-4.5, .6, -1.1], [-4.5, .6, 1.6], [1.5, .6, 1.6], [1.5, .6, 3.2]], {color:C.violet, n:14, speed:2.2, size:.11});
+  fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9, axis:'y'});
+  register(cooler, DS.cooling); addLabel(cooler, 'Cooling', -2.4, 3.7, 1.2);
+  heatParticles(cooler, [[0, 2.3, 0], [0, 4.2, .4], [.4, 5.5, .6]], 40);
+  packetStream(world, [[-2.7, .6, -3], [0, .6, -3], [1.45, .6, -3]], {color:C.blue, n:8, speed:1.6, size:.11});
+  packetStream(world, [[-4.5, .6, -1.1], [-4.5, .6, 1.6], [1.5, .6, 1.6], [1.5, .6, 3.2]], {color:C.violet, n:14, speed:2.2, size:.11});
 
-  /* ---- RAM: 4 DIMMs with chip grids that pulse (refresh) ---- */
+  /* ---- RAM: 4 DIMMs, chips drawn as one instanced mesh ---- */
   const ramG = group(1.6, 0, -3); world.add(ramG);
-  const dimmChips = [];
+  const chipItems = [];
   for (let i = 0; i < 4; i++){
     const d = group(0, 0, -1.7 + i*.95); ramG.add(d);
     d.add(box(.14, 2.3, 4.6, M.std(C.ram, {r:.5}), 0, 1.4, 0));
-    dimmChips.push(...buildChipGrid(d, 4, 7, .1, .24, C.black, .42, -1.7, .95, .1));
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++)
+      chipItems.push({w:.1, h:.24, d:.95*.62, x:.1, y:.42 + r*(.24+.04), z:(-1.7 + i*.95) + (-1.7 + c*.95)});
   }
+  const dimmMat = M.std(C.black, {r:.4});
+  const dimmChips = instancedBoxes(ramG, chipItems, dimmMat);
   updaters.push((dt, t) => {
     const k = (Math.sin(t * 1.3 * Math.PI * 2) + 1) / 2;
-    for (const m of dimmChips){ m.material.emissive.setHex(C.green); m.material.emissiveIntensity = k * .9; }
+    dimmMat.emissive.setHex(C.green); dimmMat.emissiveIntensity = k * .9;
   });
-  register(ramG, DS.ram); addLabel(ramG, 'RAM (DDR5)', 0, 3.2, 1.9);
+  register(ramG, DS.ram); addLabel(ramG, 'RAM (DDR5)', 1.8, 3.4, 2.2);
 
   /* ---- GPU ---- */
   const gpuG = group(1.5, 0, 3.6); world.add(gpuG);
-  gpuG.add(rbox(13, .9, 3.4, M.std(C.black, {r:.42, m:.5}), 0, .75, 0, .12));   // shroud with softly rounded corners
-  /* a thin bright strip along the card edge, the kind of accent real cards carry */
+  gpuG.add(rbox(13, .9, 3.4, M.std(C.black, {r:.42, m:.5}), 0, .75, 0, .12));
   gpuG.add(box(12.2, .05, .06, M.glow(C.teal, {i:.8}), 0, 1.21, -1.66));
   const gpuDie = box(2.2, .06, 2.2, M.std(C.die, {r:.3, m:.6}), -1.2, 1.22, 0); gpuG.add(gpuDie);
-  for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, 1.0));  // VRAM
-  for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, -1.0));
-  /* three fans, each inside a pale ring so the fan openings stand out against the dark shroud;
-     the pale ring and hub are what make a real card's fans readable */
-  for (const fx of [-3.4, 0, 3.4]){
-    gpuG.add(rbox(2.75, .1, 2.75, M.std(C.black, {r:.6}), fx, 1.22, 0, .08));
-    fan(gpuG, .92, fx, 1.36, 0, {rpm: 14, color:C.copper, axis:'y'});
+  const vramG = group(); gpuG.add(vramG);
+  const vramItems = [];
+  for (let i = 0; i < 6; i++){
+    vramItems.push({w:1.5, h:.5, d:1.2, x:-5.2 + i*1.75, y:1.25, z:1.0});
+    vramItems.push({w:1.5, h:.5, d:1.2, x:-5.2 + i*1.75, y:1.25, z:-1.0});
   }
-  gpuG.add(box(12.6, .3, .22, M.metal(C.silver), 0, .3, -1.68));   // bright back-plate lip along the far edge
-  addLabel(gpuG, 'GPU', -4.2, 2.7, 1.6);
-  addLabel(gpuG, 'VRAM', 5.2, 2.2, 0);
+  instancedBoxes(vramG, vramItems, M.std(C.dark));
+  register(vramG, DS.vram);
+  for (const fx of [-3.4, 0, 3.4]){
+    gpuG.add(rbox(2.75, .08, 2.75, M.std(C.black, {r:.6}), fx, 1.22, 0, .08));
+    fan(gpuG, .92, fx, 1.52, 0, {rpm: 14, color:C.copper, axis:'y'});
+  }
+  gpuG.add(box(12.6, .3, .22, M.metal(C.silver), 0, .3, -1.68));
+  addLabel(gpuG, 'GPU', -4.2, 2.85, 1.6);
+  addLabel(gpuG, 'VRAM', 5.2, 2.35, 0);
   register(gpuG, DS.gpu);
-  // PCIe fingers
-  for (let i = 0; i < 16; i++) gpuG.add(box(.12, .18, .5, M.metal(C.gold), -4.8 + i*.64, .32, 1.75));
-  // GPU internal compute packets
-  const gpuFlow = packetStream(gpuG, [[-5.2, 1.3, 0], [-1.2, 1.3, 0], [3.3, 1.3, 0], [5.3, 1.3, 0]], {color:C.teal, n:16, speed:2.6, size:.1});
+  const fingers = [];
+  for (let i = 0; i < 16; i++) fingers.push({w:.12, h:.18, d:.5, x:-4.8 + i*.64, y:.32, z:1.75});
+  instancedBoxes(gpuG, fingers, M.metal(C.gold));
+  packetStream(gpuG, [[-5.2, 1.3, 0], [-1.2, 1.3, 0], [3.3, 1.3, 0], [5.3, 1.3, 0]], {color:C.teal, n:16, speed:2.6, size:.1});
 
-  /* ---- Storage: NVMe (left-front), HDD (right-front) ---- */
+  /* ---- Storage ---- */
   const nvmeG = group(-8.6, 0, 3.2); world.add(nvmeG);
   nvmeG.add(box(1.6, .08, 6.4, M.std(C.pcbDark), 0, .2, 0));
   nvmeG.add(box(1.1, .14, 1.1, M.std(C.black), 0, .32, -1.9));
-  for (let i = 0; i < 4; i++) nvmeG.add(box(1.1, .12, 1.1, M.std(C.black), 0, .3, -.55 + i*1.25));
-  addLabel(nvmeG, 'SSD (NVMe)', 0, 1.0, 2.6);
+  const nvmeChips = [];
+  for (let i = 0; i < 4; i++) nvmeChips.push({w:1.1, h:.12, d:1.1, x:0, y:.3, z:-.55 + i*1.25});
+  instancedBoxes(nvmeG, nvmeChips, M.std(C.black));
+  addLabel(nvmeG, 'SSD (NVMe)', 0, 1.15, 2.8);
   register(nvmeG, DS.ssd);
 
-  const hddG = group(8.2, 0, 4.5); world.add(hddG);
-  hddG.add(box(5, .8, 7.2, M.metal(C.grey), 0, .5, 0));
-  const platters = group(0, .75, 0); hddG.add(platters);
+  const hddG = group(9.4, 0, 6.4); world.add(hddG);
+  hddG.add(box(3.2, .55, 4.4, M.metal(C.grey), 0, .38, 0));
+  const platters = group(0, .52, 0); hddG.add(platters);
   const platterMat = new THREE.MeshStandardMaterial({color:0xe6ebf2, roughness:.15, metalness:1});
-  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, platterMat, 0, i*.3, 0, 64));
-  /* actuator: a pivot post, a long arm and a slider with the read head at its tip; the head flies just above the platter */
-  const arm = group(2.1, 1.5, 0); hddG.add(arm);   // above the top platter (stack tops out at y=1.35)
-  arm.add(cyl(.28, .28, 1.1, M.metal(C.silver), 0, -.1, 0));
-  arm.add(box(2.6, .14, .4, M.std(C.black, {r:.5, m:.3}), -1.25, 0, 0));
-  arm.add(box(.62, .12, .3, M.std(C.hot, {r:.45, m:.25}), -2.5, -.05, 0));
-  arm.add(box(.16, .16, .16, M.glow(C.gold, {i:.9}), -2.78, -.14, 0));
+  for (let i = 0; i < 3; i++) platters.add(cyl(1.25, 1.25, .05, platterMat, 0, i*.18, 0, 48));
+  const arm = group(1.25, 1.05, 0); hddG.add(arm);
+  arm.add(cyl(.18, .18, .7, M.metal(C.silver), 0, -.08, 0));
+  arm.add(box(1.6, .1, .28, M.std(C.black, {r:.5, m:.3}), -.75, 0, 0));
+  arm.add(box(.4, .08, .2, M.std(C.hot, {r:.45, m:.25}), -1.55, -.04, 0));
+  arm.add(box(.12, .12, .12, M.glow(C.gold, {i:.9}), -1.78, -.1, 0));
   updaters.push((dt, t) => { platters.rotation.y += dt * 5; arm.rotation.y = Math.sin(t * .7) * .55; });
-  addLabel(hddG, 'HDD', 0, 1.9, 3.9);
+  addLabel(hddG, 'HDD', 0, 1.55, 2.5);
   register(hddG, DS.hdd);
 
   /* ---- PSU ---- */
   const psuG = group(8.2, 0, -5.6); world.add(psuG);
   psuG.add(box(7, 1.8, 4, M.metal(C.dark), 0, .9, 0));
-  /* a grille of slots across the top and a pale rating plate on the front, so the box reads as a PSU */
-  for (let i = 0; i < 9; i++) psuG.add(box(.5, .04, 3.1, M.std(C.black, {r:.6}), -2.4 + i*.6, 1.82, 0));
+  const vents = [];
+  for (let i = 0; i < 9; i++) vents.push({w:.5, h:.04, d:3.1, x:-2.4 + i*.6, y:1.82, z:0});
+  instancedBoxes(psuG, vents, M.std(C.black, {r:.6}));
   psuG.add(box(2.2, .9, .05, M.std(C.white, {r:.5, m:.1}), -1.6, .95, 2.03));
-  psuG.add(box(.9, .5, .08, M.std(C.hot, {r:.5, m:.1}), 2.2, .7, 2.03));   // power switch socket
-  fan(psuG, 1.1, 0, 1.85, 0, {rpm: 11});
-  addLabel(psuG, 'Power supply', 0, 2.8, 0);
+  psuG.add(box(.9, .5, .08, M.std(C.hot, {r:.5, m:.1}), 2.2, .7, 2.03));
+  fan(psuG, 1.1, 0, 1.92, 0, {rpm: 11, axis:'y'});
+  addLabel(psuG, 'Power supply', 0, 3.0, 0);
   register(psuG, DS.psu);
-  // VRM block next to CPU
   const vrm = group(-7.4, 0, -3); world.add(vrm);
-  for (let i = 0; i < 6; i++) vrm.add(box(.5, .55, .5, M.std(C.black), 0, .5, -1.5 + i*.6));
-  for (let i = 0; i < 6; i++) vrm.add(box(.5, .55, .5, M.std(C.black), .8, .5, -1.5 + i*.6));
+  const vrmItems = [];
+  for (let i = 0; i < 6; i++){
+    vrmItems.push({w:.5, h:.55, d:.5, x:0, y:.5, z:-1.5 + i*.6});
+    vrmItems.push({w:.5, h:.55, d:.5, x:.8, y:.5, z:-1.5 + i*.6});
+  }
+  instancedBoxes(vrm, vrmItems, M.std(C.black));
   vrm.add(box(1.6, .12, 4, M.metal(C.silver), .4, .85, 0));
-  addLabel(vrm, 'Voltage regulators', .4, 1.5, 0);
-  // 12V from PSU to VRM (animated)
+  addLabel(vrm, 'Voltage regulators', -1.6, 1.9, -2.6);
+  register(vrm, DS.vrm);
   packetStream(world, [[8.2, .4, -3.5], [8.2, .4, -1.0], [-7.4, .4, -1.0], [-7.4, .4, -3]], {color:C.warn, n:12, speed:1.4, size:.1});
   packetStream(world, [[8.2, .4, -3.6], [8.2, .35, 3.6], [8.2, .35, 3.6]], {color:C.warn, n:6, speed:1.2, size:.1});
 
-  /* ---- I/O rear panel ---- */
+  /* ---- I/O ---- */
   const ioG = group(-8.5, 0, -8.5); world.add(ioG);
   ioG.add(box(7, 1.4, .5, M.metal(C.silver), 0, .7, 0));
-  for (let i = 0; i < 6; i++) ioG.add(box(.7, .35, .1, M.std(C.blue, {r:.3}), -2.6 + i*1.05, .9, .3));
-  ioG.add(box(1.1, .9, .1, M.std(C.dark), 2.6, .7, .3)); // ethernet
-  addLabel(ioG, 'I/O panel · USB · Ethernet', 0, 1.8, 0);
+  const ports = [];
+  for (let i = 0; i < 6; i++) ports.push({w:.7, h:.35, d:.1, x:-2.6 + i*1.05, y:.9, z:.3});
+  instancedBoxes(ioG, ports, M.std(C.blue, {r:.3}));
+  ioG.add(box(1.1, .9, .1, M.std(C.dark), 2.6, .7, .3));
+  addLabel(ioG, 'I/O panel · USB · Ethernet', -1.2, 2.15, 0);
   register(ioG, DS.io);
-  const ioFlow = packetStream(world, [[-8.5, .7, -8.2], [-8.5, .5, -5.5], [-6.3, .5, -3]], {color:C.blue, n:6, speed:.9, size:.09});
+  packetStream(world, [[-8.5, .7, -8.2], [-8.5, .5, -5.5], [-6.3, .5, -3]], {color:C.blue, n:6, speed:.9, size:.09});
 
-  /* ---- buses: labelled, pickable bus bar ---- */
   const busG = group(0, 0, -6.9); world.add(busG);
   busG.add(box(20, .12, .5, M.std(C.gold, {r:.3, m:.8}), 0, .26, 0));
-  addLabel(busG, 'Buses: address · data · control', 0, .95, 0);
+  addLabel(busG, 'Buses: address · data · control', 6.2, 1.2, 0);
   register(busG, DS.bus);
-  const busFlow = packetStream(busG, [[-9.5, .4, 0], [9.5, .4, 0]], {color:C.gold, n:20, speed:1.8, size:.1});
+  packetStream(busG, [[-9.5, .4, 0], [9.5, .4, 0]], {color:C.gold, n:20, speed:1.8, size:.1});
 
-  /* ---- keyboard/mouse hint blocks ---- */
   const kb = group(-7, 0, 8.2); world.add(kb);
   kb.add(box(4.4, .22, 1.6, M.std(C.dark), 0, .11, 0));
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) kb.add(box(.3, .08, .3, M.std(C.grey), -1.9 + c*.34, .28, -.5 + r*.45));
+  const keys = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) keys.push({w:.3, h:.08, d:.3, x:-1.9 + c*.34, y:.28, z:-.5 + r*.45});
+  instancedBoxes(kb, keys, M.std(C.grey));
   const mouse = group(-3.8, 0, 8.2); world.add(mouse);
   mouse.add(box(.8, .35, 1.3, M.std(C.dark), 0, .18, 0));
   register(kb, DS.io); register(mouse, DS.io);
 
-  /* ---- overview camera ---- */
   const pts = [new THREE.Vector3(-11, 0, -9), new THREE.Vector3(11, 0, 9)];
   framePoints(pts, 1.55, .01);
   current.focus = { boardG, cpuG, cooler, ramG, gpuG, nvmeG, hddG, psuG, ioG, busG, chip, vrm };

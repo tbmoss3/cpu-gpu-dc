@@ -1,2 +1,6 @@
 _src/
 _build/
+tools/
+.github/
+package.json
+package-lock.json

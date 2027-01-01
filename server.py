@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Simple static server for CPU-GPU-DC (binds $PORT, serves only known files)."""
+"""Static server for CPU-GPU-DC (binds $PORT, serves only known files)."""
 import os, sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-ALLOWED = {"", "/", "/index.html", "/README.md"}
+ALLOWED_EXACT = {"", "/", "/index.html", "/README.md", "/favicon.svg", "/favicon.ico"}
+ALLOWED_PREFIX = ("/vendor/",)
+
+
+def allowed(path):
+    if path in ALLOWED_EXACT:
+        return True
+    return any(path.startswith(prefix) for prefix in ALLOWED_PREFIX)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -13,9 +20,15 @@ class Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         p = path.split("?", 1)[0].split("#", 1)[0]
-        if p not in ALLOWED:
+        if p in ("", "/"):
+            return os.path.join(ROOT, "index.html")
+        if not allowed(p):
             return os.path.join(ROOT, "__not_found__")
-        return os.path.join(ROOT, "index.html")
+        rel = os.path.normpath(p.lstrip("/"))
+        full = os.path.normpath(os.path.join(ROOT, rel))
+        if not full.startswith(ROOT + os.sep) and full != ROOT:
+            return os.path.join(ROOT, "__not_found__")
+        return full
 
     def log_message(self, format, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))

@@ -7,6 +7,7 @@ function seeded(seed){ let s = seed; return () => (s = (s * 16807) % 2147483647)
 function canvasTex(cv){
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+let _pcbTex = null;
 
 /* a circuit board surface: traces with 45-degree corners, solder pads, printed labels, screw holes */
 function pcbTexture({base='#0d3b2e', trace='#c9a24a', w=1024, seed=7}={}){
@@ -37,7 +38,8 @@ function pcbTexture({base='#0d3b2e', trace='#c9a24a', w=1024, seed=7}={}){
     g.strokeStyle = 'rgba(201,162,74,.95)'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke();
     g.fillStyle = '#06080b'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
   }
-  return canvasTex(cv);
+  if (_pcbTex) return _pcbTex;
+  _pcbTex = canvasTex(cv); _pcbTex.userData.shared = true; return _pcbTex;
 }
 
 /* brushed metal: fine lines that catch the light, for heat sinks and drive platters */
@@ -78,6 +80,6 @@ const _rbox = new Map();
 function rbox(w, h, d, mat, x=0, y=0, z=0, r=0.05){
   const k = `${w}|${h}|${d}|${r}`;
   let geo = _rbox.get(k);
-  if (!geo){ geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)); _rbox.set(k, geo); }
+  if (!geo){ geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)); geo.userData.cached = true; _rbox.set(k, geo); }
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m;
 }

@@ -3,14 +3,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 parts = sorted(f for f in os.listdir(HERE) if re.match(r"^\d\d\w?_.*\.html$", f))
 out, in_script = [], False
-for f in parts:
+for i, f in enumerate(parts):
     body = open(os.path.join(HERE, f)).read().rstrip() + "\n"
     opens = body.count("<script"); closes = body.count("</script>")
-    marker = f"/* ===== {f} ===== */" if (in_script or opens) else f"<!-- ===== {f} ===== -->"
-    out.append(marker); out.append(body)
+    # Keep the document starting at <!DOCTYPE html>. Markers inside the module
+    # stay JavaScript comments; markers still in HTML stay HTML comments.
+    if i == 0:
+        out.append(body)
+    else:
+        marker = f"/* ===== {f} ===== */" if in_script else f"<!-- ===== {f} ===== -->"
+        out.append(marker)
+        out.append(body)
     if closes > opens: in_script = False
     elif opens > closes: in_script = True
 html = "\n".join(out)
+if not html.lstrip().startswith("<!DOCTYPE html>"):
+    print("FAIL document must start with <!DOCTYPE html>"); sys.exit(1)
 open(os.path.join(ROOT, "index.html"), "w").write(html)
 # structural checks
 checks = {

@@ -1,6 +1,6 @@
 
 <script type="importmap">
-{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 const $ = s => document.querySelector(s);
 const canvas = $('#c3d');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 /* realistic look: soft shadows, film-style tone mapping, correct colour output */
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
@@ -37,7 +37,7 @@ scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x242a33, 1.5));
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(8, 14, 10); scene.add(key);
 /* the key light casts soft shadows onto the board so parts sit on it instead of floating */
 key.castShadow = true;
-key.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
+key.shadow.mapSize.set(1024, 1024);
 key.shadow.camera.left = -20; key.shadow.camera.right = 20; key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
 key.shadow.camera.near = 1; key.shadow.camera.far = 60; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
 const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
@@ -54,12 +54,15 @@ const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6
   strip(12, 7, 0, 4, -19.6, 0, 0xf2f7ff);                /* broad front panel: gives metal a bright band to reflect */
   strip(12, 7, 0, 4, 19.6, Math.PI, 0xf2f7ff);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(env, 0, .1).texture; pmrem.dispose();
+  scene.environment = pmrem.fromScene(env, 0, .1).texture; scene.environment.userData.shared = true; pmrem.dispose();
 }
 /* the graphics hardware name, reported for the performance notes in the site's README */
 const gl = renderer.getContext();
 const dbg = gl.getExtension('WEBGL_debug_renderer_info');
 const gpuString = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+function slowGraphics(){
+  return /swiftshader|llvmpipe|softpipe|software/i.test(gpuString) || (navigator.hardwareConcurrency || 8) <= 2;
+}
 
 const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
 /* a warm accent light from the front-left picks out edges and gives the metal something bright to catch */
@@ -106,6 +109,24 @@ canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; }
 canvas.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   const o = pick(e); if (o) select(o);
+});
+canvas.tabIndex = 0;
+canvas.setAttribute('aria-label', '3D scene. Use arrow keys to move between parts and Enter to open a data sheet.');
+let pickIndex = -1;
+canvas.addEventListener('keydown', e => {
+  if (!pickables.length) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+    pickIndex = (pickIndex + dir + pickables.length) % pickables.length;
+    const o = pickables[pickIndex];
+    hovered = o; outline(o);
+    if (o.userData.info) announce(o.userData.info.name);
+  } else if (e.key === 'Enter' || e.key === ' '){
+    e.preventDefault();
+    const o = pickables[Math.max(0, pickIndex)] || pickables[0];
+    if (o) select(o);
+  }
 });
 
 /* ---------- text labels (sprites) ---------- */
@@ -168,9 +189,18 @@ function heatParticles(parent, pts, n = 30, {size=.09, speed=.35} = {}){
   return inst;
 }
 function addScene(def){ scenes.push(def); return def; }
-/* every part casts and receives shadows so it sits on the board instead of floating */
+function setSceneShadows(on){
+  renderer.shadowMap.enabled = !!on;
+  key.castShadow = !!on;
+}
+/* large parts cast shadows so they sit on the board; tiny chips skip the extra pass */
 function setShadows(o){ o.traverse(m => {
-  if (m.isMesh && !m.isSprite && !m.isInstancedMesh){ m.castShadow = true; m.receiveShadow = true; }
+  if (m.isMesh && !m.isSprite && !m.isInstancedMesh){
+    m.receiveShadow = true;
+    m.geometry.computeBoundingBox();
+    const s = m.geometry.boundingBox.getSize(new THREE.Vector3());
+    m.castShadow = Math.max(s.x, s.y, s.z) >= 0.7;
+  }
   /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
   if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;
   /* dark, nearly non-reflective parts read as flat silhouettes; a little reflection gives them an outline of light.
@@ -180,10 +210,24 @@ function setShadows(o){ o.traverse(m => {
     if (lum < .12) m.material.envMapIntensity = Math.max(m.material.envMapIntensity || 1, 1.6);
   }
 }); return o; }
+function disposeMaterial(m){
+  if (!m) return;
+  for (const k of Object.keys(m)){
+    const v = m[k];
+    if (v && v.isTexture && v !== scene.environment && !v.userData.shared) v.dispose();
+  }
+  m.dispose();
+}
 function clearWorld(){
-  if (world){ scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m.dispose()); } }); }
+  if (world){
+    scene.remove(world);
+    world.traverse(o => {
+      if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose();
+      if (o.material){ (Array.isArray(o.material) ? o.material : [o.material]).forEach(disposeMaterial); }
+    });
+  }
   world = new THREE.Group(); scene.add(world);
-  pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; outline(null); tip.classList.remove('on');
+  pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; pickIndex = -1; outline(null); tip.classList.remove('on');
 }
 function tick(dt, t){ for (const f of updaters) f(dt, t); if (current && current.refresh) current.refresh(); }
 
@@ -194,11 +238,12 @@ let frames = 0, lastWall = performance.now();
 function wallDt(){ const n = performance.now(), d = Math.min((n - lastWall) / 1000, .25); lastWall = n; return d; }
 function loop(){
   requestAnimationFrame(loop);
+  if (document.hidden){ clock.getDelta(); lastWall = performance.now(); return; }
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   if (camAnim.t < 1){ camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur); const k = ease(camAnim.t);
     camera.position.lerpVectors(camAnim.from.p, camAnim.to.p, k); controls.target.lerpVectors(camAnim.from.t, camAnim.to.t, k); }
   tick(dt, t); controls.update(); renderer.render(scene, camera); frames++;
 }
-window.__cgdc = { frames: () => frames, renderer, gpu: () => gpuString, slowGraphics: () => slowGraphics,readme: () => readme(), showScene: id => showScene(id), lessons: () => LESSONS, openLesson: id => openLesson(id), progCount: () => prog.count(), progSet: (id, v) => prog.set(id, v), scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
+window.__cgdc = { frames: () => frames, renderer, gpu: () => gpuString, slowGraphics: () => slowGraphics, readme: () => readme(), showScene: id => showScene(id), lessons: () => LESSONS, openLesson: id => openLesson(id), progCount: () => prog.count(), progSet: (id, v) => prog.set(id, v), scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world, vm: () => VM, textures: () => renderer.info.memory.textures, calls: () => renderer.info.render.calls };
 addEventListener('error', e => window.__cgdc.errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.reason)));

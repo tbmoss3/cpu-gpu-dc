@@ -289,7 +289,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 /* cheap on phones: a smaller shadow map and fewer shadow-casting lights are enough here */
 const isSmall = Math.min(innerWidth, innerHeight) < 640;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
+/* near and far stay close to the scenes so the depth buffer stays precise on the floor */
+const camera = new THREE.PerspectiveCamera(42, 1, 0.2, 500);
 camera.position.set(14, 10, 18);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -309,7 +310,16 @@ const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(8, 14, 1
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 key.shadow.camera.left = -20; key.shadow.camera.right = 20; key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
-key.shadow.camera.near = 1; key.shadow.camera.far = 60; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
+key.shadow.camera.near = 1; key.shadow.camera.far = 80;
+/* extra normal offset so a large floor slab does not sample its own shadow-map texels */
+key.shadow.bias = -0.0002; key.shadow.normalBias = 0.06; key.shadow.radius = 3;
+/* fit the shadow camera to the scene so phase-3 stage corners stay inside the map */
+function fitShadow(extent){
+  const c = key.shadow.camera;
+  c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent;
+  c.far = Math.max(80, extent * 3);
+  c.updateProjectionMatrix();
+}
 const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
 /* reflections: a generated studio environment, so metal and glass reflect something without loading any file */
 {
@@ -334,7 +344,9 @@ function slowGraphics(){
   return /swiftshader|llvmpipe|softpipe|software/i.test(gpuString) || (navigator.hardwareConcurrency || 8) <= 2;
 }
 
-const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
+/* grid sits just above the studio backdrop and below the scene stages, so the lines
+   neither z-fight the floor nor show through a stage top */
+const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.045; scene.add(grid);
 /* a warm accent light from the front-left picks out edges and gives the metal something bright to catch */
 const rim = new THREE.DirectionalLight(0xffe2c0, 1.25); rim.position.set(-12, 9, 14); scene.add(rim);
 /* the studio floor is drawn beneath the grid and stays for every scene; it takes the parts' shadows */
@@ -469,7 +481,10 @@ function setShadows(o){ o.traverse(m => {
     m.receiveShadow = true;
     m.geometry.computeBoundingBox();
     const s = m.geometry.boundingBox.getSize(new THREE.Vector3());
-    m.castShadow = Math.max(s.x, s.y, s.z) >= 0.7;
+    /* large thin platforms receive shadows; casting from them paints acne across their own top.
+       Require both horizontal axes so a long bus or strip still casts. */
+    const floorSlab = s.y <= 0.25 && s.x >= 10 && s.z >= 10;
+    m.castShadow = !floorSlab && Math.max(s.x, s.y, s.z) >= 0.7;
   }
   /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
   if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;
@@ -529,20 +544,28 @@ addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.r
    bright where the parts are, fading to the dark page colour at the edges,
    so dark parts keep a visible silhouette instead of melting into the page. */
 function studioFloor(size = 90){
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
-  const grad = g.createRadialGradient(128, 128, 8, 128, 128, 128);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d');
+  const grad = g.createRadialGradient(512, 512, 24, 512, 512, 512);
   grad.addColorStop(0, '#5c6b80'); grad.addColorStop(.42, '#3a4558'); grad.addColorStop(.78, '#1b2230'); grad.addColorStop(1, '#0a0d13');
-  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.userData.shared = true;
+  g.fillStyle = grad; g.fillRect(0, 0, 1024, 1024);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.userData.shared = true;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
   /* The floor is drawn in two layers, because it covers most of the screen and lighting it per pixel
      is the single most expensive thing in the scene:
        1. an unlit gradient backdrop (cheap), and
-       2. a transparent shadow-only layer on top that darkens where the parts' shadows fall. */
+       2. a transparent shadow-only layer on top that darkens where the parts' shadows fall.
+     Both sit below the scene stages (tops at y = 0) so the hall and phase-3 platforms are not coplanar with them. */
   const m = new THREE.Group(); m.name = 'studioFloor';
-  const back = new THREE.Mesh(new THREE.CircleGeometry(size, 72), new THREE.MeshBasicMaterial({map:tex}));
-  const shade = new THREE.Mesh(new THREE.CircleGeometry(size, 72), new THREE.ShadowMaterial({color:0x000000, opacity:.5}));
+  const back = new THREE.Mesh(new THREE.CircleGeometry(size, 96), new THREE.MeshBasicMaterial({map:tex}));
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(size, 96), new THREE.ShadowMaterial({color:0x000000, opacity:.5, depthWrite:false}));
   shade.receiveShadow = true;
-  back.rotation.x = shade.rotation.x = -Math.PI / 2; shade.position.y = .01;
+  back.rotation.x = shade.rotation.x = -Math.PI / 2;
+  back.position.y = -.07;
+  shade.position.y = -.03;
   m.add(back, shade);
   return m;
 }
@@ -1097,6 +1120,8 @@ function showScene(id){
   markTab(id);
   document.body.dataset.scene = id;
   setSceneShadows(id !== 'datacenter');
+  /* phase-3 stages are 34×22, so their corners sit outside the default ±20 shadow box */
+  fitShadow(id === 'machine' ? 22 : id === 'cycle' ? 18 : 28);
   s.build();
   setShadows(world);
   setPanel(s.panel());

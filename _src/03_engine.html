@@ -19,7 +19,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 /* cheap on phones: a smaller shadow map and fewer shadow-casting lights are enough here */
 const isSmall = Math.min(innerWidth, innerHeight) < 640;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
+/* near and far stay close to the scenes so the depth buffer stays precise on the floor */
+const camera = new THREE.PerspectiveCamera(42, 1, 0.2, 500);
 camera.position.set(14, 10, 18);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -39,7 +40,16 @@ const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(8, 14, 1
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 key.shadow.camera.left = -20; key.shadow.camera.right = 20; key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
-key.shadow.camera.near = 1; key.shadow.camera.far = 60; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
+key.shadow.camera.near = 1; key.shadow.camera.far = 80;
+/* extra normal offset so a large floor slab does not sample its own shadow-map texels */
+key.shadow.bias = -0.0002; key.shadow.normalBias = 0.06; key.shadow.radius = 3;
+/* fit the shadow camera to the scene so phase-3 stage corners stay inside the map */
+function fitShadow(extent){
+  const c = key.shadow.camera;
+  c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent;
+  c.far = Math.max(80, extent * 3);
+  c.updateProjectionMatrix();
+}
 const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
 /* reflections: a generated studio environment, so metal and glass reflect something without loading any file */
 {
@@ -64,7 +74,9 @@ function slowGraphics(){
   return /swiftshader|llvmpipe|softpipe|software/i.test(gpuString) || (navigator.hardwareConcurrency || 8) <= 2;
 }
 
-const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
+/* grid sits just above the studio backdrop and below the scene stages, so the lines
+   neither z-fight the floor nor show through a stage top */
+const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.045; scene.add(grid);
 /* a warm accent light from the front-left picks out edges and gives the metal something bright to catch */
 const rim = new THREE.DirectionalLight(0xffe2c0, 1.25); rim.position.set(-12, 9, 14); scene.add(rim);
 /* the studio floor is drawn beneath the grid and stays for every scene; it takes the parts' shadows */
@@ -199,7 +211,10 @@ function setShadows(o){ o.traverse(m => {
     m.receiveShadow = true;
     m.geometry.computeBoundingBox();
     const s = m.geometry.boundingBox.getSize(new THREE.Vector3());
-    m.castShadow = Math.max(s.x, s.y, s.z) >= 0.7;
+    /* large thin platforms receive shadows; casting from them paints acne across their own top.
+       Require both horizontal axes so a long bus or strip still casts. */
+    const floorSlab = s.y <= 0.25 && s.x >= 10 && s.z >= 10;
+    m.castShadow = !floorSlab && Math.max(s.x, s.y, s.z) >= 0.7;
   }
   /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
   if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;

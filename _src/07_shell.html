@@ -74,6 +74,8 @@ function showScene(id){
   markTab(id);
   document.body.dataset.scene = id;
   setSceneShadows(id !== 'datacenter');
+  /* phase-3 stages are 34×22, so their corners sit outside the default ±20 shadow box */
+  fitShadow(id === 'machine' ? 22 : id === 'cycle' ? 18 : 28);
   s.build();
   setShadows(world);
   setPanel(s.panel());

@@ -1,9 +1,9 @@
-<!-- ===== 01_head.html ===== -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>CPU · GPU · Data Center — an interactive 3D explainer</title>
 <meta name="description" content="Fly through a computer from silicon to data center. Click any part to learn what it does. Watch a program execute one clock at a time. See how a data center serves an LLM.">
 <style>
@@ -118,6 +118,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .kv b{font-weight:600;padding:6px 0;border-bottom:1px solid #1a212b;text-align:right;font-variant-numeric:tabular-nums;line-height:1.4}
 @media (max-width:760px){.kv{grid-template-columns:1fr;gap:0}.kv b{text-align:left;border-bottom:none;padding-top:0}.kv span{border-bottom:none;padding-bottom:0}}
 .sim{display:inline-block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border:1px solid rgba(255,180,84,.4);padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.pub{display:inline-block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent2);border:1px solid rgba(111,179,255,.4);padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#c3d:focus{outline:2px solid var(--accent);outline-offset:-2px}
+#panel ol{margin:8px 0 8px 22px;color:#c6cfda;font-size:14.5px}
+.brand{cursor:pointer}
 .src{font-size:12.5px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:10px;line-height:1.6}
 .src a{word-break:break-all}
 .tbl{overflow-x:auto;margin:10px 0}
@@ -177,33 +182,51 @@ kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);b
   .m-only{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
   .m-only.on{color:var(--accent);border-color:var(--accent)}
   #view{min-height:260px}
-  #state-panel{width:222px;left:10px;top:10px;padding:10px 12px}
-  #reg-grid{font-size:12px}
-  #clockbox{right:10px;top:10px;min-width:140px;padding:10px 12px}#clockbox .big{font-size:22px}
-  #controls{left:10px;right:10px;bottom:10px;gap:8px;padding:8px 10px}
+  #state-panel{width:168px;left:8px;top:8px;padding:8px 10px;max-height:34%}
+  #mem{max-height:72px;overflow:auto}
+  #reg-grid{font-size:11px}
+  #clockbox{right:8px;top:8px;min-width:96px;padding:8px 10px}#clockbox .big{font-size:20px}
+  #controls{left:8px;right:8px;bottom:8px;gap:6px;padding:6px 8px}
   #controls .btn{padding:7px 11px;font-size:13px;min-height:34px}
   input[type=range]{width:90px}
-  #bottleneck{right:10px;bottom:70px;width:min(290px,calc(100% - 20px))}
+  #bottleneck{right:8px;bottom:78px;width:min(220px,calc(100% - 16px));max-height:38%;overflow:auto}
   #tourbox{right:10px;bottom:10px}
   #phase-label{top:6px}#phase-label .d{display:none}#phase-label .t{font-size:14px}
   #panel h1{font-size:20px}
   #dc-tabs{left:10px;top:44px}
   .chart .cr{grid-template-columns:90px 1fr 64px;font-size:12px}
 }
+@media (max-width:640px){
+  #app{grid-template-rows:56px minmax(240px,1fr) auto}
+  #top{padding:6px 10px;overflow:visible;align-items:center}
+  #view{min-height:240px}
+  #state-panel{width:46%;max-height:22%;font-size:11px}
+  #mem{display:none}
+  #bottleneck{left:8px;right:8px;bottom:92px;width:auto;max-height:none;padding:8px 10px}
+  #bottleneck .d, #bottleneck .meter, #bottleneck .exp{display:none}
+  #controls{bottom:8px;z-index:32}
+  #panel{height:28vh}
+  #top .brand{font-size:14px}
+  #phase-label{top:8px}
+  body[data-scene="cycle"] #state-panel,
+  body[data-scene="cycle"] #clockbox,
+  body[data-scene="cycle"] #bottleneck{display:none!important}
+  body[data-scene="cycle"] #controls{bottom:8px}
+}
 .hide{display:none!important}
 </style>
 </head>
 <body>
 <div id="loading"><div class="sp"></div><div>Loading 3D engine…</div></div>
-<div id="loadfail"><div><b style="color:var(--ink)">Could not load the 3D engine.</b><br>This page loads Three.js from a CDN, so it needs an internet connection.<br><button class="ghost-btn" style="margin-top:14px" onclick="location.reload()">Retry</button></div></div>
+<div id="loadfail"><div><b style="color:var(--ink)">Could not load the 3D engine.</b><br>The page could not start Three.js. Reload, or check that the vendor files are being served.<br><button class="ghost-btn" style="margin-top:14px" onclick="location.reload()">Retry</button></div></div>
 <div id="app">
   <header id="top">
-    <div class="brand">CPU · GPU · DC <small>how a computer works</small></div>
-    <nav id="tabs" aria-label="Scenes"></nav>
+    <button class="brand" id="brand" type="button">CPU · GPU · DC <small>how a computer works</small></button>
+    <nav id="tabs" aria-label="Scenes" role="tablist"></nav>
     <button class="m-only" id="mpanel" aria-label="Toggle info panel">ⓘ Info</button>
   </header>
   <main id="view">
-    <canvas id="c3d"></canvas>
+    <canvas id="c3d" tabindex="0"></canvas>
     <div id="phase-label"><div class="t"></div><div class="d"></div></div>
     <div id="state-panel" class="ov hide">
       <h4>Registers</h4><div id="reg-grid"></div>
@@ -230,13 +253,24 @@ kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);b
     <div id="glossary" class="ov hide" role="tooltip"></div>
     <div id="hint"></div>
   </main>
-  <aside id="panel" aria-live="polite"></aside>
+  <aside id="panel"></aside>
 </div>
+<div id="status" class="sr-only" aria-live="polite"></div>
+<script>
+setTimeout(function(){
+  if (!window.__cgdc || !window.__cgdc.ready){
+    var loading = document.getElementById('loading');
+    var fail = document.getElementById('loadfail');
+    if (loading) loading.style.display = 'none';
+    if (fail) fail.style.display = 'flex';
+  }
+}, 15000);
+</script>
 
-/* ===== 03_engine.html ===== */
+<!-- ===== 03_engine.html ===== -->
 
 <script type="importmap">
-{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -247,7 +281,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 const $ = s => document.querySelector(s);
 const canvas = $('#c3d');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 /* realistic look: soft shadows, film-style tone mapping, correct colour output */
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
@@ -273,7 +307,7 @@ scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x242a33, 1.5));
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(8, 14, 10); scene.add(key);
 /* the key light casts soft shadows onto the board so parts sit on it instead of floating */
 key.castShadow = true;
-key.shadow.mapSize.set(isSmall ? 1024 : 2048, isSmall ? 1024 : 2048);
+key.shadow.mapSize.set(1024, 1024);
 key.shadow.camera.left = -20; key.shadow.camera.right = 20; key.shadow.camera.top = 20; key.shadow.camera.bottom = -20;
 key.shadow.camera.near = 1; key.shadow.camera.far = 60; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
 const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6, -8); scene.add(fill);
@@ -290,12 +324,15 @@ const fill = new THREE.DirectionalLight(0x6fb3ff, 0.6); fill.position.set(-10, 6
   strip(12, 7, 0, 4, -19.6, 0, 0xf2f7ff);                /* broad front panel: gives metal a bright band to reflect */
   strip(12, 7, 0, 4, 19.6, Math.PI, 0xf2f7ff);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(env, 0, .1).texture; pmrem.dispose();
+  scene.environment = pmrem.fromScene(env, 0, .1).texture; scene.environment.userData.shared = true; pmrem.dispose();
 }
 /* the graphics hardware name, reported for the performance notes in the site's README */
 const gl = renderer.getContext();
 const dbg = gl.getExtension('WEBGL_debug_renderer_info');
 const gpuString = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+function slowGraphics(){
+  return /swiftshader|llvmpipe|softpipe|software/i.test(gpuString) || (navigator.hardwareConcurrency || 8) <= 2;
+}
 
 const grid = new THREE.GridHelper(60, 60, 0x1f2935, 0x141b24); grid.position.y = -0.01; scene.add(grid);
 /* a warm accent light from the front-left picks out edges and gives the metal something bright to catch */
@@ -342,6 +379,24 @@ canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; }
 canvas.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   const o = pick(e); if (o) select(o);
+});
+canvas.tabIndex = 0;
+canvas.setAttribute('aria-label', '3D scene. Use arrow keys to move between parts and Enter to open a data sheet.');
+let pickIndex = -1;
+canvas.addEventListener('keydown', e => {
+  if (!pickables.length) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+    pickIndex = (pickIndex + dir + pickables.length) % pickables.length;
+    const o = pickables[pickIndex];
+    hovered = o; outline(o);
+    if (o.userData.info) announce(o.userData.info.name);
+  } else if (e.key === 'Enter' || e.key === ' '){
+    e.preventDefault();
+    const o = pickables[Math.max(0, pickIndex)] || pickables[0];
+    if (o) select(o);
+  }
 });
 
 /* ---------- text labels (sprites) ---------- */
@@ -404,9 +459,18 @@ function heatParticles(parent, pts, n = 30, {size=.09, speed=.35} = {}){
   return inst;
 }
 function addScene(def){ scenes.push(def); return def; }
-/* every part casts and receives shadows so it sits on the board instead of floating */
+function setSceneShadows(on){
+  renderer.shadowMap.enabled = !!on;
+  key.castShadow = !!on;
+}
+/* large parts cast shadows so they sit on the board; tiny chips skip the extra pass */
 function setShadows(o){ o.traverse(m => {
-  if (m.isMesh && !m.isSprite && !m.isInstancedMesh){ m.castShadow = true; m.receiveShadow = true; }
+  if (m.isMesh && !m.isSprite && !m.isInstancedMesh){
+    m.receiveShadow = true;
+    m.geometry.computeBoundingBox();
+    const s = m.geometry.boundingBox.getSize(new THREE.Vector3());
+    m.castShadow = Math.max(s.x, s.y, s.z) >= 0.7;
+  }
   /* flat metal faces reflect a wide, dim band of the room; giving metal a stronger reflection makes it read as metal */
   if (m.isMesh && m.material && m.material.metalness === 1) m.material.envMapIntensity = 1.8;
   /* dark, nearly non-reflective parts read as flat silhouettes; a little reflection gives them an outline of light.
@@ -416,10 +480,24 @@ function setShadows(o){ o.traverse(m => {
     if (lum < .12) m.material.envMapIntensity = Math.max(m.material.envMapIntensity || 1, 1.6);
   }
 }); return o; }
+function disposeMaterial(m){
+  if (!m) return;
+  for (const k of Object.keys(m)){
+    const v = m[k];
+    if (v && v.isTexture && v !== scene.environment && !v.userData.shared) v.dispose();
+  }
+  m.dispose();
+}
 function clearWorld(){
-  if (world){ scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m.dispose()); } }); }
+  if (world){
+    scene.remove(world);
+    world.traverse(o => {
+      if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose();
+      if (o.material){ (Array.isArray(o.material) ? o.material : [o.material]).forEach(disposeMaterial); }
+    });
+  }
   world = new THREE.Group(); scene.add(world);
-  pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; outline(null); tip.classList.remove('on');
+  pickables.length = 0; updaters.length = 0; labelSprites.length = 0; selected = null; hovered = null; pickIndex = -1; outline(null); tip.classList.remove('on');
 }
 function tick(dt, t){ for (const f of updaters) f(dt, t); if (current && current.refresh) current.refresh(); }
 
@@ -430,12 +508,13 @@ let frames = 0, lastWall = performance.now();
 function wallDt(){ const n = performance.now(), d = Math.min((n - lastWall) / 1000, .25); lastWall = n; return d; }
 function loop(){
   requestAnimationFrame(loop);
+  if (document.hidden){ clock.getDelta(); lastWall = performance.now(); return; }
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   if (camAnim.t < 1){ camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur); const k = ease(camAnim.t);
     camera.position.lerpVectors(camAnim.from.p, camAnim.to.p, k); controls.target.lerpVectors(camAnim.from.t, camAnim.to.t, k); }
   tick(dt, t); controls.update(); renderer.render(scene, camera); frames++;
 }
-window.__cgdc = { frames: () => frames, renderer, gpu: () => gpuString, slowGraphics: () => slowGraphics,readme: () => readme(), showScene: id => showScene(id), lessons: () => LESSONS, openLesson: id => openLesson(id), progCount: () => prog.count(), progSet: (id, v) => prog.set(id, v), scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world };
+window.__cgdc = { frames: () => frames, renderer, gpu: () => gpuString, slowGraphics: () => slowGraphics, readme: () => readme(), showScene: id => showScene(id), lessons: () => LESSONS, openLesson: id => openLesson(id), progCount: () => prog.count(), progSet: (id, v) => prog.set(id, v), scenes: () => scenes.map(s => s.id), current: () => current && current.id, errors: [], THREE: () => THREE, camera: () => camera, state: () => current, world: () => world, vm: () => VM, textures: () => renderer.info.memory.textures, calls: () => renderer.info.render.calls };
 addEventListener('error', e => window.__cgdc.errors.push(String(e.message)));
 addEventListener('unhandledrejection', e => window.__cgdc.errors.push(String(e.reason)));
 
@@ -454,7 +533,7 @@ function studioFloor(size = 90){
   const grad = g.createRadialGradient(128, 128, 8, 128, 128, 128);
   grad.addColorStop(0, '#5c6b80'); grad.addColorStop(.42, '#3a4558'); grad.addColorStop(.78, '#1b2230'); grad.addColorStop(1, '#0a0d13');
   g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.userData.shared = true;
   /* The floor is drawn in two layers, because it covers most of the screen and lighting it per pixel
      is the single most expensive thing in the scene:
        1. an unlit gradient backdrop (cheap), and
@@ -502,6 +581,24 @@ const DS = {
     specs:[['AMD Ryzen 9 9950X','16 cores / 32 threads, 4.3–5.7 GHz, 170 W TDP'],['Cache (9950X)','1 MB L1 + 16 MB L2 + 64 MB L3 = 80 MB total'],['Intel Core Ultra 9 285K','24 cores (8P+16E), up to 5.7 GHz, 125 W base / 250 W turbo'],['Cache (285K)','36 MB L3, 40 MB L2'],['Process','TSMC 4 nm compute die + 6 nm I/O die (9950X)']],
     sits:'Center of the motherboard in the socket, under the cooler. It connects straight to RAM and to the top PCIe slot.',
     src:[SRC.amd9950x, SRC.intel285k] },
+  chipset: { name:'Chipset', sub:'the slower traffic controller',
+    what:'A second chip on the motherboard that handles USB, SATA, Ethernet and other traffic the CPU does not attach to directly.',
+    why:'The CPU has a limited number of high-speed lanes. The chipset fans those out to the many slower devices around the board.',
+    specs:[['Role','I/O hub for SATA, USB, networking'],['Link to CPU','Chipset interconnect, board-specific']],
+    sits:'Toward the bottom-right of the board, usually under a small heatsink.',
+    src:[SRC.amd9950x, SRC.intel285k] },
+  vram: { name:'VRAM — graphics memory', sub:'memory beside the GPU',
+    what:'Dedicated high-speed memory on the graphics card. The GPU reads textures, framebuffers and model weights from here.',
+    why:'A GPU needs far more bytes per second than ordinary system RAM can supply, so its memory sits on the same card.',
+    specs:[['Example','RTX 5090, 32 GB GDDR7'],['Bus','512-bit']],
+    sits:'On the graphics card, next to the GPU die.',
+    src:[SRC.rtx5090] },
+  vrm: { name:'Voltage regulators (VRM)', sub:'12 V down to about 1 V',
+    what:'A row of switching regulators beside the CPU socket. They turn the 12 V rail from the power supply into the low voltage the processor core uses, at very high current.',
+    why:'A modern CPU draws well over 100 A at around 1 V. That conversion has to happen next to the chip, or the voltage would sag in the wires.',
+    specs:[['Input','12 V from the PSU'],['CPU core','about 1.0–1.3 V under load']],
+    sits:'Immediately beside the CPU socket.',
+    src:[SRC.atx] },
   ram: { name:'RAM — memory', sub:'the scratchpad',
     what:'DRAM stores each bit as charge on a tiny capacitor with one access transistor. The charge leaks away, so every cell must be read and rewritten (refreshed) many times per second — that is the pulse you see.',
     why:'It is fast and cheap per bit, and it loses everything when power drops. The CPU cannot work from storage directly; everything it executes must first be copied into RAM.',
@@ -613,6 +710,22 @@ function cyl(rt, rb, h, mat, x=0, y=0, z=0, seg=24){ const m = new THREE.Mesh(ne
 function plane(w, h, mat, x=0, y=0, z=0){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); return m; }
 function addLabel(parent, text, x, y, z, opts){ const s = makeLabel(text, opts); s.position.set(x, y, z); parent.add(s); return s; }
 function group(x=0, y=0, z=0){ const g = new THREE.Group(); g.position.set(x, y, z); return g; }
+/* repeated boxes as one instanced mesh: one draw call instead of one per part */
+function instancedBoxes(parent, items, mat){
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const inst = new THREE.InstancedMesh(geo, mat, items.length);
+  const d = new THREE.Object3D();
+  items.forEach((it, i) => {
+    d.position.set(it.x, it.y, it.z);
+    d.scale.set(it.w, it.h, it.d);
+    d.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+    d.updateMatrix();
+    inst.setMatrixAt(i, d.matrix);
+  });
+  inst.instanceMatrix.needsUpdate = true;
+  inst.castShadow = false; inst.receiveShadow = true; inst.frustumCulled = false;
+  parent.add(inst); return inst;
+}
 
 /* animated packet stream along a curve of points */
 function packetStream(parent, pts, {color=C.green, n=14, speed=1.2, size=.14, loop=true} = {}){
@@ -666,6 +779,7 @@ function seeded(seed){ let s = seed; return () => (s = (s * 16807) % 2147483647)
 function canvasTex(cv){
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+let _pcbTex = null;
 
 /* a circuit board surface: traces with 45-degree corners, solder pads, printed labels, screw holes */
 function pcbTexture({base='#0d3b2e', trace='#c9a24a', w=1024, seed=7}={}){
@@ -696,7 +810,8 @@ function pcbTexture({base='#0d3b2e', trace='#c9a24a', w=1024, seed=7}={}){
     g.strokeStyle = 'rgba(201,162,74,.95)'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke();
     g.fillStyle = '#06080b'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
   }
-  return canvasTex(cv);
+  if (_pcbTex) return _pcbTex;
+  _pcbTex = canvasTex(cv); _pcbTex.userData.shared = true; return _pcbTex;
 }
 
 /* brushed metal: fine lines that catch the light, for heat sinks and drive platters */
@@ -737,171 +852,169 @@ const _rbox = new Map();
 function rbox(w, h, d, mat, x=0, y=0, z=0, r=0.05){
   const k = `${w}|${h}|${d}|${r}`;
   let geo = _rbox.get(k);
-  if (!geo){ geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)); _rbox.set(k, geo); }
+  if (!geo){ geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)); geo.userData.cached = true; _rbox.set(k, geo); }
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m;
 }
 
 /* ===== 06_phase1.html ===== */
-
 /* =====================================================================
    PHASE 1 — THE MACHINE. One motherboard scene; each part is clickable.
    ===================================================================== */
-
-function buildChipGrid(parent, cols, rows, w, h, color, y, z0, zStep, xOff){
-  const parts = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
-    const m = box(w, h, zStep * .62, M.std(C.black, {r:.4}), xOff, y + r * (h + .04), z0 + c * zStep);
-    parent.add(m); parts.push(m);
-  }
-  return parts;
-}
 
 function buildMachine(){
   clearWorld(); grid.visible = true;
 
   /* ---- motherboard ---- */
   const boardG = group(); world.add(boardG);
-  /* circuit-board surface drawn with traces, pads and printed labels, as on a real board */
   const pcbMat = new THREE.MeshStandardMaterial({map:pcbTexture(), roughness:.62, metalness:.25});
   boardG.add(rbox(24, .3, 19, pcbMat, 0, 0, 0, .08));
-  // bus traces
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, -6.6 + i*.2], [10, .2, -6.6 + i*.2], C.gold, .022);
   for (let i = 0; i < 6; i++) wire(boardG, [-10, .2, 5.2 + i*.2], [10, .2, 5.2 + i*.2], C.gold, .022);
-  // chipset heatsink
   const chip = group(5.5, 0, 4.2); boardG.add(chip);
   chip.add(box(3, .5, 3, M.metal(C.dark), 0, .4, 0));
   chip.add(box(2.4, .2, 2.4, M.std(C.grey), 0, .75, 0));
-  addLabel(chip, 'Chipset', 0, 1.4, 0);
-  register(boardG, DS.motherboard); addLabel(boardG, 'Motherboard', -7.5, .6, 9.4);
+  addLabel(chip, 'Chipset', 0, 1.55, 0);
+  register(chip, DS.chipset);
+  register(boardG, DS.motherboard); addLabel(boardG, 'Motherboard', -9.2, .7, 8.6);
 
-  /* ---- CPU (socket + IHS + die under lid) ---- */
+  /* ---- CPU ---- */
   const cpuG = group(-4.5, 0, -3); world.add(cpuG);
   cpuG.add(box(3.7, .1, 3.7, M.metal(C.gold), 0, .2, 0));
   cpuG.add(box(3.3, .16, 3.3, M.std(C.plastic, {r:.5}), 0, .33, 0));
   const die = box(1.7, .08, 1.7, M.std(C.die, {r:.3, m:.6}), 0, .44, 0); cpuG.add(die);
   const ihs = rbox(2.7, .16, 2.7, new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.2, metalness:1}), 0, .56, 0, .05); cpuG.add(ihs);
-  /* the lid is lifted a little to one side so the die underneath can be seen */
   ihs.position.x = 1.9; ihs.rotation.z = .04;
-  register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', 0, 1.0, 2.3);
-  // cooler
+  register(cpuG, DS.cpu); addLabel(cpuG, 'CPU', -1.6, 1.15, 2.5);
   const cooler = group(-4.5, 0, -3); world.add(cooler);
   cooler.add(cyl(1.45, 1.45, .22, M.metal(C.copper), 0, .82, 0));
   const finMat = new THREE.MeshStandardMaterial({color:0xdfe6ee, roughness:.18, metalness:1});
-  for (let i = 0; i < 13; i++) cooler.add(rbox(2.5, 1.05, .07, finMat, 0, 1.5, -1.25 + i*.21, .02));
+  const fins = [];
+  for (let i = 0; i < 13; i++) fins.push({w:2.5, h:1.05, d:.07, x:0, y:1.5, z:-1.25 + i*.21});
+  instancedBoxes(cooler, fins, finMat);
   cooler.add(cyl(.42, .42, .18, M.std(C.dark), 0, 2.15, 0));
-  fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9});
-  register(cooler, DS.cooling); addLabel(cooler, 'Cooling', 0, 3.3, 0);
-  // heat particles from cooler
-  const heat = heatParticles(cooler, [[0, 2.3, 0], [0, 4.2, .4], [.4, 5.5, .6]], 40);
-  // CPU <-> RAM and CPU <-> GPU packets
-  const busRam = packetStream(world, [[-2.7, .6, -3], [0, .6, -3], [1.45, .6, -3]], {color:C.blue, n:8, speed:1.6, size:.11});
-  const busGpu = packetStream(world, [[-4.5, .6, -1.1], [-4.5, .6, 1.6], [1.5, .6, 1.6], [1.5, .6, 3.2]], {color:C.violet, n:14, speed:2.2, size:.11});
+  fan(cooler, 1.2, 0, 2.4, 0, {rpm: 9, axis:'y'});
+  register(cooler, DS.cooling); addLabel(cooler, 'Cooling', -2.4, 3.7, 1.2);
+  heatParticles(cooler, [[0, 2.3, 0], [0, 4.2, .4], [.4, 5.5, .6]], 40);
+  packetStream(world, [[-2.7, .6, -3], [0, .6, -3], [1.45, .6, -3]], {color:C.blue, n:8, speed:1.6, size:.11});
+  packetStream(world, [[-4.5, .6, -1.1], [-4.5, .6, 1.6], [1.5, .6, 1.6], [1.5, .6, 3.2]], {color:C.violet, n:14, speed:2.2, size:.11});
 
-  /* ---- RAM: 4 DIMMs with chip grids that pulse (refresh) ---- */
+  /* ---- RAM: 4 DIMMs, chips drawn as one instanced mesh ---- */
   const ramG = group(1.6, 0, -3); world.add(ramG);
-  const dimmChips = [];
+  const chipItems = [];
   for (let i = 0; i < 4; i++){
     const d = group(0, 0, -1.7 + i*.95); ramG.add(d);
     d.add(box(.14, 2.3, 4.6, M.std(C.ram, {r:.5}), 0, 1.4, 0));
-    dimmChips.push(...buildChipGrid(d, 4, 7, .1, .24, C.black, .42, -1.7, .95, .1));
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++)
+      chipItems.push({w:.1, h:.24, d:.95*.62, x:.1, y:.42 + r*(.24+.04), z:(-1.7 + i*.95) + (-1.7 + c*.95)});
   }
+  const dimmMat = M.std(C.black, {r:.4});
+  const dimmChips = instancedBoxes(ramG, chipItems, dimmMat);
   updaters.push((dt, t) => {
     const k = (Math.sin(t * 1.3 * Math.PI * 2) + 1) / 2;
-    for (const m of dimmChips){ m.material.emissive.setHex(C.green); m.material.emissiveIntensity = k * .9; }
+    dimmMat.emissive.setHex(C.green); dimmMat.emissiveIntensity = k * .9;
   });
-  register(ramG, DS.ram); addLabel(ramG, 'RAM (DDR5)', 0, 3.2, 1.9);
+  register(ramG, DS.ram); addLabel(ramG, 'RAM (DDR5)', 1.8, 3.4, 2.2);
 
   /* ---- GPU ---- */
   const gpuG = group(1.5, 0, 3.6); world.add(gpuG);
-  gpuG.add(rbox(13, .9, 3.4, M.std(C.black, {r:.42, m:.5}), 0, .75, 0, .12));   // shroud with softly rounded corners
-  /* a thin bright strip along the card edge, the kind of accent real cards carry */
+  gpuG.add(rbox(13, .9, 3.4, M.std(C.black, {r:.42, m:.5}), 0, .75, 0, .12));
   gpuG.add(box(12.2, .05, .06, M.glow(C.teal, {i:.8}), 0, 1.21, -1.66));
   const gpuDie = box(2.2, .06, 2.2, M.std(C.die, {r:.3, m:.6}), -1.2, 1.22, 0); gpuG.add(gpuDie);
-  for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, 1.0));  // VRAM
-  for (let i = 0; i < 6; i++) gpuG.add(box(1.5, .5, 1.2, M.std(C.dark), -5.2 + i*1.75, 1.25, -1.0));
-  /* three fans, each inside a pale ring so the fan openings stand out against the dark shroud;
-     the pale ring and hub are what make a real card's fans readable */
-  for (const fx of [-3.4, 0, 3.4]){
-    gpuG.add(rbox(2.75, .1, 2.75, M.std(C.black, {r:.6}), fx, 1.22, 0, .08));
-    fan(gpuG, .92, fx, 1.36, 0, {rpm: 14, color:C.copper, axis:'y'});
+  const vramG = group(); gpuG.add(vramG);
+  const vramItems = [];
+  for (let i = 0; i < 6; i++){
+    vramItems.push({w:1.5, h:.5, d:1.2, x:-5.2 + i*1.75, y:1.25, z:1.0});
+    vramItems.push({w:1.5, h:.5, d:1.2, x:-5.2 + i*1.75, y:1.25, z:-1.0});
   }
-  gpuG.add(box(12.6, .3, .22, M.metal(C.silver), 0, .3, -1.68));   // bright back-plate lip along the far edge
-  addLabel(gpuG, 'GPU', -4.2, 2.7, 1.6);
-  addLabel(gpuG, 'VRAM', 5.2, 2.2, 0);
+  instancedBoxes(vramG, vramItems, M.std(C.dark));
+  register(vramG, DS.vram);
+  for (const fx of [-3.4, 0, 3.4]){
+    gpuG.add(rbox(2.75, .08, 2.75, M.std(C.black, {r:.6}), fx, 1.22, 0, .08));
+    fan(gpuG, .92, fx, 1.52, 0, {rpm: 14, color:C.copper, axis:'y'});
+  }
+  gpuG.add(box(12.6, .3, .22, M.metal(C.silver), 0, .3, -1.68));
+  addLabel(gpuG, 'GPU', -4.2, 2.85, 1.6);
+  addLabel(gpuG, 'VRAM', 5.2, 2.35, 0);
   register(gpuG, DS.gpu);
-  // PCIe fingers
-  for (let i = 0; i < 16; i++) gpuG.add(box(.12, .18, .5, M.metal(C.gold), -4.8 + i*.64, .32, 1.75));
-  // GPU internal compute packets
-  const gpuFlow = packetStream(gpuG, [[-5.2, 1.3, 0], [-1.2, 1.3, 0], [3.3, 1.3, 0], [5.3, 1.3, 0]], {color:C.teal, n:16, speed:2.6, size:.1});
+  const fingers = [];
+  for (let i = 0; i < 16; i++) fingers.push({w:.12, h:.18, d:.5, x:-4.8 + i*.64, y:.32, z:1.75});
+  instancedBoxes(gpuG, fingers, M.metal(C.gold));
+  packetStream(gpuG, [[-5.2, 1.3, 0], [-1.2, 1.3, 0], [3.3, 1.3, 0], [5.3, 1.3, 0]], {color:C.teal, n:16, speed:2.6, size:.1});
 
-  /* ---- Storage: NVMe (left-front), HDD (right-front) ---- */
+  /* ---- Storage ---- */
   const nvmeG = group(-8.6, 0, 3.2); world.add(nvmeG);
   nvmeG.add(box(1.6, .08, 6.4, M.std(C.pcbDark), 0, .2, 0));
   nvmeG.add(box(1.1, .14, 1.1, M.std(C.black), 0, .32, -1.9));
-  for (let i = 0; i < 4; i++) nvmeG.add(box(1.1, .12, 1.1, M.std(C.black), 0, .3, -.55 + i*1.25));
-  addLabel(nvmeG, 'SSD (NVMe)', 0, 1.0, 2.6);
+  const nvmeChips = [];
+  for (let i = 0; i < 4; i++) nvmeChips.push({w:1.1, h:.12, d:1.1, x:0, y:.3, z:-.55 + i*1.25});
+  instancedBoxes(nvmeG, nvmeChips, M.std(C.black));
+  addLabel(nvmeG, 'SSD (NVMe)', 0, 1.15, 2.8);
   register(nvmeG, DS.ssd);
 
-  const hddG = group(8.2, 0, 4.5); world.add(hddG);
-  hddG.add(box(5, .8, 7.2, M.metal(C.grey), 0, .5, 0));
-  const platters = group(0, .75, 0); hddG.add(platters);
+  const hddG = group(9.4, 0, 6.4); world.add(hddG);
+  hddG.add(box(3.2, .55, 4.4, M.metal(C.grey), 0, .38, 0));
+  const platters = group(0, .52, 0); hddG.add(platters);
   const platterMat = new THREE.MeshStandardMaterial({color:0xe6ebf2, roughness:.15, metalness:1});
-  for (let i = 0; i < 3; i++) platters.add(cyl(2.1, 2.1, .06, platterMat, 0, i*.3, 0, 64));
-  /* actuator: a pivot post, a long arm and a slider with the read head at its tip; the head flies just above the platter */
-  const arm = group(2.1, 1.5, 0); hddG.add(arm);   // above the top platter (stack tops out at y=1.35)
-  arm.add(cyl(.28, .28, 1.1, M.metal(C.silver), 0, -.1, 0));
-  arm.add(box(2.6, .14, .4, M.std(C.black, {r:.5, m:.3}), -1.25, 0, 0));
-  arm.add(box(.62, .12, .3, M.std(C.hot, {r:.45, m:.25}), -2.5, -.05, 0));
-  arm.add(box(.16, .16, .16, M.glow(C.gold, {i:.9}), -2.78, -.14, 0));
+  for (let i = 0; i < 3; i++) platters.add(cyl(1.25, 1.25, .05, platterMat, 0, i*.18, 0, 48));
+  const arm = group(1.25, 1.05, 0); hddG.add(arm);
+  arm.add(cyl(.18, .18, .7, M.metal(C.silver), 0, -.08, 0));
+  arm.add(box(1.6, .1, .28, M.std(C.black, {r:.5, m:.3}), -.75, 0, 0));
+  arm.add(box(.4, .08, .2, M.std(C.hot, {r:.45, m:.25}), -1.55, -.04, 0));
+  arm.add(box(.12, .12, .12, M.glow(C.gold, {i:.9}), -1.78, -.1, 0));
   updaters.push((dt, t) => { platters.rotation.y += dt * 5; arm.rotation.y = Math.sin(t * .7) * .55; });
-  addLabel(hddG, 'HDD', 0, 1.9, 3.9);
+  addLabel(hddG, 'HDD', 0, 1.55, 2.5);
   register(hddG, DS.hdd);
 
   /* ---- PSU ---- */
   const psuG = group(8.2, 0, -5.6); world.add(psuG);
   psuG.add(box(7, 1.8, 4, M.metal(C.dark), 0, .9, 0));
-  /* a grille of slots across the top and a pale rating plate on the front, so the box reads as a PSU */
-  for (let i = 0; i < 9; i++) psuG.add(box(.5, .04, 3.1, M.std(C.black, {r:.6}), -2.4 + i*.6, 1.82, 0));
+  const vents = [];
+  for (let i = 0; i < 9; i++) vents.push({w:.5, h:.04, d:3.1, x:-2.4 + i*.6, y:1.82, z:0});
+  instancedBoxes(psuG, vents, M.std(C.black, {r:.6}));
   psuG.add(box(2.2, .9, .05, M.std(C.white, {r:.5, m:.1}), -1.6, .95, 2.03));
-  psuG.add(box(.9, .5, .08, M.std(C.hot, {r:.5, m:.1}), 2.2, .7, 2.03));   // power switch socket
-  fan(psuG, 1.1, 0, 1.85, 0, {rpm: 11});
-  addLabel(psuG, 'Power supply', 0, 2.8, 0);
+  psuG.add(box(.9, .5, .08, M.std(C.hot, {r:.5, m:.1}), 2.2, .7, 2.03));
+  fan(psuG, 1.1, 0, 1.92, 0, {rpm: 11, axis:'y'});
+  addLabel(psuG, 'Power supply', 0, 3.0, 0);
   register(psuG, DS.psu);
-  // VRM block next to CPU
   const vrm = group(-7.4, 0, -3); world.add(vrm);
-  for (let i = 0; i < 6; i++) vrm.add(box(.5, .55, .5, M.std(C.black), 0, .5, -1.5 + i*.6));
-  for (let i = 0; i < 6; i++) vrm.add(box(.5, .55, .5, M.std(C.black), .8, .5, -1.5 + i*.6));
+  const vrmItems = [];
+  for (let i = 0; i < 6; i++){
+    vrmItems.push({w:.5, h:.55, d:.5, x:0, y:.5, z:-1.5 + i*.6});
+    vrmItems.push({w:.5, h:.55, d:.5, x:.8, y:.5, z:-1.5 + i*.6});
+  }
+  instancedBoxes(vrm, vrmItems, M.std(C.black));
   vrm.add(box(1.6, .12, 4, M.metal(C.silver), .4, .85, 0));
-  addLabel(vrm, 'Voltage regulators', .4, 1.5, 0);
-  // 12V from PSU to VRM (animated)
+  addLabel(vrm, 'Voltage regulators', -1.6, 1.9, -2.6);
+  register(vrm, DS.vrm);
   packetStream(world, [[8.2, .4, -3.5], [8.2, .4, -1.0], [-7.4, .4, -1.0], [-7.4, .4, -3]], {color:C.warn, n:12, speed:1.4, size:.1});
   packetStream(world, [[8.2, .4, -3.6], [8.2, .35, 3.6], [8.2, .35, 3.6]], {color:C.warn, n:6, speed:1.2, size:.1});
 
-  /* ---- I/O rear panel ---- */
+  /* ---- I/O ---- */
   const ioG = group(-8.5, 0, -8.5); world.add(ioG);
   ioG.add(box(7, 1.4, .5, M.metal(C.silver), 0, .7, 0));
-  for (let i = 0; i < 6; i++) ioG.add(box(.7, .35, .1, M.std(C.blue, {r:.3}), -2.6 + i*1.05, .9, .3));
-  ioG.add(box(1.1, .9, .1, M.std(C.dark), 2.6, .7, .3)); // ethernet
-  addLabel(ioG, 'I/O panel · USB · Ethernet', 0, 1.8, 0);
+  const ports = [];
+  for (let i = 0; i < 6; i++) ports.push({w:.7, h:.35, d:.1, x:-2.6 + i*1.05, y:.9, z:.3});
+  instancedBoxes(ioG, ports, M.std(C.blue, {r:.3}));
+  ioG.add(box(1.1, .9, .1, M.std(C.dark), 2.6, .7, .3));
+  addLabel(ioG, 'I/O panel · USB · Ethernet', -1.2, 2.15, 0);
   register(ioG, DS.io);
-  const ioFlow = packetStream(world, [[-8.5, .7, -8.2], [-8.5, .5, -5.5], [-6.3, .5, -3]], {color:C.blue, n:6, speed:.9, size:.09});
+  packetStream(world, [[-8.5, .7, -8.2], [-8.5, .5, -5.5], [-6.3, .5, -3]], {color:C.blue, n:6, speed:.9, size:.09});
 
-  /* ---- buses: labelled, pickable bus bar ---- */
   const busG = group(0, 0, -6.9); world.add(busG);
   busG.add(box(20, .12, .5, M.std(C.gold, {r:.3, m:.8}), 0, .26, 0));
-  addLabel(busG, 'Buses: address · data · control', 0, .95, 0);
+  addLabel(busG, 'Buses: address · data · control', 6.2, 1.2, 0);
   register(busG, DS.bus);
-  const busFlow = packetStream(busG, [[-9.5, .4, 0], [9.5, .4, 0]], {color:C.gold, n:20, speed:1.8, size:.1});
+  packetStream(busG, [[-9.5, .4, 0], [9.5, .4, 0]], {color:C.gold, n:20, speed:1.8, size:.1});
 
-  /* ---- keyboard/mouse hint blocks ---- */
   const kb = group(-7, 0, 8.2); world.add(kb);
   kb.add(box(4.4, .22, 1.6, M.std(C.dark), 0, .11, 0));
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) kb.add(box(.3, .08, .3, M.std(C.grey), -1.9 + c*.34, .28, -.5 + r*.45));
+  const keys = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) keys.push({w:.3, h:.08, d:.3, x:-1.9 + c*.34, y:.28, z:-.5 + r*.45});
+  instancedBoxes(kb, keys, M.std(C.grey));
   const mouse = group(-3.8, 0, 8.2); world.add(mouse);
   mouse.add(box(.8, .35, 1.3, M.std(C.dark), 0, .18, 0));
   register(kb, DS.io); register(mouse, DS.io);
 
-  /* ---- overview camera ---- */
   const pts = [new THREE.Vector3(-11, 0, -9), new THREE.Vector3(11, 0, 9)];
   framePoints(pts, 1.55, .01);
   current.focus = { boardG, cpuG, cooler, ramG, gpuG, nvmeG, hddG, psuG, ioG, busG, chip, vrm };
@@ -914,7 +1027,9 @@ function buildMachine(){
    ===================================================================== */
 const $id = s => document.getElementById(s);
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function sim(){ return '<span class="sim">simulated</span>'; }
+function sim(text){ return (text ? esc(text) + ' ' : '') + '<span class="sim">simulated</span>'; }
+function published(text){ return (text ? esc(text) + ' ' : '') + '<span class="pub">published</span>'; }
+function announce(msg){ const el = $id('status'); if (el) el.textContent = msg; }
 
 function dsPanel(d, intro){
   const specs = d.specs.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
@@ -952,24 +1067,59 @@ $id('tour-prev').onclick = () => { tour.playing = false; tour.prev(); };
 $id('tour-next').onclick = () => { tour.playing = false; tour.next(); };
 $id('tour-next').dblclick = () => { tour.playing = true; tour.show(); };
 
+const TAB_ORDER = ['machine','cycle','datacenter','neuromorphic','pim','quantum','photonic','thermo','analog','dashboard'];
+function orderedScenes(){
+  return TAB_ORDER.map(id => scenes.find(s => s.id === id)).filter(Boolean).concat(scenes.filter(s => !TAB_ORDER.includes(s.id)));
+}
+function markTab(id){
+  document.querySelectorAll('#tabs button').forEach(b => {
+    const on = b.dataset.id === id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
+}
+function showLessons(){
+  tour.end();
+  markTab('lessons');
+  ['state-panel','clockbox','bottleneck','dc-tabs','controls'].forEach(i => $id(i).classList.add('hide'));
+  readme();
+  announce('Lessons and guided tour');
+  $id('panel').classList.remove('closed');
+}
 function showScene(id){
+  if (id === 'lessons'){ showLessons(); return; }
   const s = scenes.find(x => x.id === id); if (!s) return;
   current = s; tour.end();
   ['state-panel','clockbox','bottleneck','dc-tabs','controls'].forEach(i => $id(i).classList.add('hide'));
   $id('phase-label').querySelector('.t').textContent = s.phase; $id('phase-label').querySelector('.d').textContent = s.phaseDesc;
-  $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part';
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
-  /* on narrow screens the tab row scrolls sideways; bring the chosen tab into view */
-  const tb = document.querySelector(`#tabs button[data-id="${id}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block:'nearest', inline:'nearest' });
+  $id('hint').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan · click any part · arrow keys move between parts';
+  markTab(id);
+  document.body.dataset.scene = id;
+  setSceneShadows(id !== 'datacenter');
   s.build();
-  setShadows(world);   /* realistic look: everything in the new scene casts and receives shadows */
+  setShadows(world);
   setPanel(s.panel());
+  announce(s.label);
 }
 function buildTabs(){
-  $id('tabs').innerHTML = scenes.map(s => `<button class="tab" data-id="${s.id}">${esc(s.label)}</button>`).join('');
+  const tabs = orderedScenes().map(s => `<button class="tab" role="tab" data-id="${s.id}" aria-selected="false">${esc(s.label)}</button>`).join('')
+    + `<button class="tab" role="tab" data-id="lessons" aria-selected="false">Lessons</button>`;
+  $id('tabs').innerHTML = tabs;
   $id('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showScene(b.dataset.id); });
+  $id('tabs').addEventListener('keydown', e => {
+    const buttons = [...$id('tabs').querySelectorAll('button')];
+    const i = buttons.indexOf(document.activeElement);
+    if (i < 0) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){
+      e.preventDefault();
+      const n = buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
+      n.focus();
+    }
+  });
 }
 $id('mpanel').onclick = () => $id('panel').classList.toggle('closed');
+$id('brand').onclick = () => showLessons();
 
 function readme(){
   setPanel(`<h1>README & guided tour</h1>
@@ -977,7 +1127,7 @@ function readme(){
   <h2>How to use it</h2><ul>
   <li><b>Move:</b> drag to orbit, scroll or pinch to zoom, right-drag (two-finger drag) to pan.</li>
   <li><b>Inspect:</b> hover any part for its name; click it for a data sheet with real, sourced specs.</li>
-  <li><b>Scenes:</b> the tabs above switch between the machine, the von Neumann cycle, and the data center.</li>
+  <li><b>Scenes:</b> the tabs above switch between the machine, the von Neumann cycle, the data center, and the later computing scenes. The Lessons tab opens this page.</li>
   <li><b>Guided tour:</b> the camera flies stop by stop with narration. It pauses the moment you drag the view, so you can free-roam and then press Next to carry on.</li></ul>
   <h2>What is real and what is simulated</h2>
   <p>Every hardware number is a published specification with a named source listed at the bottom of its panel. Anything the app computes itself — clock timing, memory traffic, the bottleneck meter, inference and training flows — is tagged ${sim()}.</p>
@@ -992,7 +1142,7 @@ function readme(){
   <li><b>Analog and bio-inspired:</b> Mythic M1. Samples are available.</li></ul>
   <p>The animations in these scenes are illustrative and are tagged ${sim()}. The comparison table shows a number only where the maker published one. Most cells say "not published" because no comparable figure exists.</p>
   <h2 id="lessons-h">Lessons</h2>
-  <p>Nineteen short lessons in six units. Each one explains one idea in plain language, points you at the part or scene it describes, and ends with two quick questions. Progress is saved in this browser only.</p>
+  <p>Twenty-four short lessons in six units. Each one explains one idea in plain language, points you at the part or scene it describes, and ends with two quick questions. Progress is saved in this browser only.</p>
   <div id="lesson-progress"></div>
   <h2>Guided tour</h2>
   <button class="big-btn" id="rm-tour">Start the guided tour</button>
@@ -1000,7 +1150,7 @@ function readme(){
   <li>The CPU model in the von Neumann scene is a simplified teaching machine, not any real processor. The concepts (program counter, instruction register, decode, ALU, write-back) follow real designs.</li>
   <li>Physical proportions are exaggerated for legibility, not to scale.</li>
   <li>Data center power and cooling figures are vendor-published values for NVIDIA GB200 NVL72; your facility will differ.</li></ul>
-  <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · No build step · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
+  <div class="src">Built with <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> · Source: <a href="https://github.com/tbmoss3/cpu-gpu-dc" target="_blank" rel="noopener">github.com/tbmoss3/cpu-gpu-dc</a></div>`);
   $id('rm-tour').onclick = () => startTour();
   renderProgress();
 }
@@ -1012,7 +1162,7 @@ function kvCss(){ return ''; }
 
 /* =====================================================================
    PHASE 2 — THE VON NEUMANN CYCLE
-   A tiny teaching machine: 16 words of memory, 8 registers, 4 flags.
+   A tiny teaching machine: 32 words of memory, 5 general registers, 4 special registers.
    Program: ADDI R1, 5 ; ADDI R2, 7 ; ADD R3, R1, R2 ; STORE [20], R3
    Stored-program: code and data share one memory. Harvard mode splits it.
    ===================================================================== */
@@ -1030,9 +1180,14 @@ const OPCODE = { ADDI:'0010', ADD:'0001', STORE:'0011', HALT:'1111' };
 function bin(n, w){ return n.toString(2).padStart(w, '0'); }
 function encodeInstr(i){
   const p = VM.prog[i];
+  /* 16-bit teaching encodings:
+     ADDI  opcode4 rd3 unused1 imm8
+     ADD   opcode4 rd3 rs3 rt3 unused3
+     STORE opcode4 addr5 rs3 unused4
+     HALT  opcode4 unused12 */
   if (p.op === 'ADDI') return OPCODE.ADDI + bin(+p.rd.slice(1), 3) + '0' + bin(p.a, 8);
-  if (p.op === 'ADD')   return OPCODE.ADD  + bin(+p.rd.slice(1), 3) + bin(+p.rs.slice(1), 3) + bin(+p.rt.slice(1), 3) + '0';
-  if (p.op === 'STORE') return OPCODE.STORE + bin(p.addr, 5) + bin(+p.rs.slice(1), 3) + '0';
+  if (p.op === 'ADD')   return OPCODE.ADD  + bin(+p.rd.slice(1), 3) + bin(+p.rs.slice(1), 3) + bin(+p.rt.slice(1), 3) + '000';
+  if (p.op === 'STORE') return OPCODE.STORE + bin(p.addr, 5) + bin(+p.rs.slice(1), 3) + '0000';
   return OPCODE.HALT + '0'.repeat(12);
 }
 function vmReset(){
@@ -1050,7 +1205,7 @@ function buildCycle(){
   for (let a = 0; a < 32; a++){
     const c = group(0, (15 - a) * .55, 0); memG.add(c);
     const m = box(2.6, .48, 1.6, M.std(0x1b2b40, {r:.5}), 0, 0, 0); c.add(m); cells.push(m);
-    addLabel(c, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'});
+    if (a < 5 || a === 20) addLabel(c, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, 0, 0, .95, {size:11, bg:'rgba(7,9,13,.82)'});
   }
   addLabel(memG, 'MEMORY  (code and data in one place)', 0, 9.6, 0, {size:12});
   register(memG, { name:'Memory', sub:'stored program', what:'All 32 words hold instructions and data alike. Words 0–4 are the program; word 20 holds the result. Because they share one bus, the CPU can never read an instruction and a data word in the same trip — the von Neumann bottleneck.', why:'One memory for code and data is what makes a computer general-purpose: a program is just data, so it can be loaded, saved and even modified like any other data.', specs:[['Words','32'],['Word width','16 bits (teaching machine)'],['Program','5 instructions at 0–4'],['Data','result stored at address 20']], sits:'Left side. The memory address register selects which word the bus reads.', src:[SRC.sdm] });
@@ -1091,21 +1246,26 @@ function buildCycle(){
   function drawLabel(l, txt, {font = '600 26px ui-sans-serif,system-ui,sans-serif', color = '#5ee1a0'} = {}){
     if (!l || l.userData.txt === txt) return;           // only redraw when the text changes
     l.userData.txt = txt;
-    const cv = l.material.map.image, ctx = cv.getContext('2d'); cv.width = cv.width; ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
+    const cv = l.material.map.image, ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = 'rgba(7,9,13,.82)'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle';
     ctx.fillText(txt, 8, cv.height / 2); l.material.map.needsUpdate = true;
   }
   function setVal(g, txt, color='#5ee1a0'){ drawLabel(g.userData.val, txt, {color}); }
   function refresh(hot){
-    setVal(rPC, dec(VM.pc)); setVal(rIR, bin(VM.ir, 16).slice(0, 8)); setVal(rMAR, dec(VM.mar)); setVal(rMDR, bin(VM.mdr, 8));
+    setVal(rPC, dec(VM.pc)); setVal(rIR, bin(VM.ir, 16)); setVal(rMAR, dec(VM.mar)); setVal(rMDR, bin(VM.mdr, 16));
     rRegs.forEach((g, i) => setVal(g, dec(VM.reg[RN[i]])));
     cells.forEach((m, a) => {
-      const l = m.parent.children[1];
-      const col = a === VM.mar ? '#5ee1a0' : (a < 5 ? '#c6cfda' : '#7f8b99');
-      drawLabel(l, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, {font:'600 18px ui-monospace,monospace', color: col});
+      const l = m.parent.children.find(ch => ch.isSprite);
+      if (l){
+        const col = a === VM.mar ? '#5ee1a0' : (a < 5 ? '#c6cfda' : '#7f8b99');
+        drawLabel(l, `${String(a).padStart(2,'0')}  ${bin(VM.mem[a], 16)}`, {font:'600 18px ui-monospace,monospace', color: col});
+      }
       const hotNow = a === hot;
       if (m.userData.hot !== hotNow){ m.userData.hot = hotNow; m.material.emissive.setHex(hotNow ? C.green : 0); m.material.emissiveIntensity = hotNow ? .8 : 0; }
     });
-    if (harvard && dcell) drawLabel(dcell.parent.children[1], `20  ${bin(VM.mem[20], 16)}`, {font:'600 18px ui-monospace,monospace'});
+    if (harvard && dcell){ const l = dcell.parent.children.find(ch => ch.isSprite); if (l) drawLabel(l, `20  ${bin(VM.mem[20], 16)}`, {font:'600 18px ui-monospace,monospace'}); }
   }
   function panel(){
     $id('reg-grid').innerHTML = ['PC','IR','MAR','MDR', ...RN].map(k => `<div class="${lastTouched.has(k) ? 'hot' : ''}"><span>${k}</span><span>${k === 'PC' ? dec(VM.pc) : k === 'IR' ? '0x' + VM.ir.toString(16).toUpperCase().padStart(4,'0') : k === 'MAR' ? dec(VM.mar) : k === 'MDR' ? '0x' + VM.mdr.toString(16).toUpperCase().padStart(4,'0') : dec(VM.reg[k])}</span></div>`).join('');
@@ -1156,6 +1316,7 @@ function buildCycle(){
     if (VM.pc >= 5 && stepIdx >= steps.length){ playing = false; syncBtns(); return; }
     if (!advance()){ playing = false; syncBtns(); return; }
     refresh(VM.mar); panel(); $id('hint').textContent = `Cycle ${cyc} — ${lastDesc}`;
+    const phase = $id('phase-label'); if (phase){ const stage = lastDesc.includes(':') ? lastDesc.split(':')[0] : (lastDesc.startsWith('PC') ? 'Advance' : lastDesc.startsWith('Wait') ? 'Wait' : lastDesc.startsWith('HALT') ? 'Halt' : 'Cycle'); phase.querySelector('.t').textContent = stage; phase.querySelector('.d').textContent = lastDesc; }
     syncBtns();
   }
   function replayTo(target){
@@ -1196,7 +1357,7 @@ function buildCycle(){
       dataBlk = group(0, 0, -5); memG.add(dataBlk);
       const c = group(0, (15 - 20) * .55, 0); dataBlk.add(c);
       dcell = box(2.6, .48, 1.6, M.std(0x14202e, {r:.5})); c.add(dcell);
-      const l = addLabel(c, '', 0, 0, .9, {size:9, bg:'rgba(7,9,13,.2)'}); c.add(l);
+      addLabel(c, '20  0000000000000000', 0, 0, .95, {size:11, bg:'rgba(7,9,13,.82)'});
       addLabel(dataBlk, 'DATA MEMORY  (separate chip)', 0, -2.6, 0, {size:12});
       busD2 = group(); world.add(busD2); busD2.add(box(11, .22, .5, M.std(0x3b4a5c), -1, 1.3, -2.5));
       addLabel(busD2, 'DATA BUS (separate)', -1, .55, 0, {size:10, bg:'rgba(0,0,0,0)'});
@@ -1211,9 +1372,12 @@ function buildCycle(){
 
   genSteps(); offAll(); refresh(-1); panel(); drawCtl();
   $id('state-panel').classList.remove('hide'); $id('clockbox').classList.remove('hide'); $id('bottleneck').classList.remove('hide');
-  Object.assign(current, { memG, cpu, busA, busD, busC, cu, alu, replayTo, stepN(n){ playing = false; for (let i = 0; i < n; i++) doStep(1); }, play(){ playing = true; speed = 1; syncBtns(); } });
+  Object.assign(current, { memG, cpu, busA, busD, busC, cu, alu, replayTo, stepN(n){ playing = false; for (let i = 0; i < n; i++) doStep(1); }, play(){ playing = true; speed = 1; syncBtns(); }, starve(){ if (!starve) $id('bn-starve').click(); }, stall: () => parseFloat(($id('bn-stall')||{}).textContent) || 0 });
+  window.__cgdc.cycle = () => current;
+  window.__cgdc.mem = a => VM.mem[a];
   // slightly elevated frontal view: this scene is a flat diagram, so keep the buses parallel and readable
-  flyTo(new THREE.Vector3(7, 13, 40), new THREE.Vector3(7, 5, 0), .01);   // pulled back + shifted right: the left third of the stage holds the register/memory panel
+  if (innerWidth < 640) flyTo(new THREE.Vector3(2, 10, 28), new THREE.Vector3(0, 4.5, 0), .01);
+  else flyTo(new THREE.Vector3(7, 13, 40), new THREE.Vector3(7, 5, 0), .01);   // pulled back + shifted right: the left third of the stage holds the register/memory panel
 
   /* ---- von Neumann bottleneck meter (simulated) ---- */
   let demand = 0, supply = 0, starve = false;
@@ -1223,12 +1387,15 @@ function buildCycle(){
   (function(){ const sl = $id('x-lat'); if (sl) sl.oninput = () => { memLat = +sl.value; $id('x-latv').textContent = memLat + '×'; playing = false; VM.pc = 0; replayTo(0); expPaint(); }; })();
 if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<button class="btn ghost-btn" id="bn-starve" style="width:auto;margin:8px 0 0;padding:7px 12px">Starve the CPU</button>');
   $id('bn-starve').onclick = () => { starve = !starve; $id('bn-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; if (!playing){ replayTo(0); playing = true; syncBtns(); } };
+  if (!$id('c-starve')) $id('controls').insertAdjacentHTML('beforeend', '<button class="btn" id="c-starve">Starve the CPU</button>');
+  $id('c-starve').onclick = () => { $id('bn-starve').click(); $id('c-starve').textContent = starve ? 'Feed the CPU' : 'Starve the CPU'; };
   updaters.push((dt) => {
     const cap = harvard ? 160 : 100;                           // Harvard: separate code/data paths, so no bus conflicts
-    const want = playing ? (starve ? 100 : 55) : 4;
+    const waitShare = totalSteps ? waitSteps / totalSteps : 0;
+    const want = playing ? (starve ? 140 : 55 + waitShare * 70) : 4;
     demand += (want - demand) * Math.min(1, dt * 3);
-    supply += (Math.min(demand, cap) - supply) * Math.min(1, dt * 3);
-    const stall = Math.max(0, demand - supply);
+    supply += (Math.min(demand, cap) * (1 - waitShare * 0.65) - supply) * Math.min(1, dt * 3);
+    const stall = Math.max(Math.max(0, demand - supply), playing ? waitShare * 100 : 0);
     $id('bn-demand').textContent = Math.round(demand) + ' %'; $id('bn-d').style.width = Math.min(100, demand) + '%';
     $id('bn-supply').textContent = Math.round(supply) + ' %'; $id('bn-s').style.width = Math.min(100, supply) + '%';
     $id('bn-stall').textContent = Math.round(stall) + ' %'; $id('bn-st').style.width = Math.min(100, stall) + '%';
@@ -1241,6 +1408,17 @@ if (!$id('bn-starve')) $id('bottleneck').insertAdjacentHTML('beforeend', '<butto
     cells.forEach(m => { if (bad && m.material.emissiveIntensity > 0){ m.material.emissive.setHex(C.hot); } });
   });
 }
+addScene({ id:'machine', label:'The computer', phase:'Phase 1', phaseDesc:'every part of a desktop computer', build: buildMachine,
+  panel(){ return dsPanel(DS.motherboard, 'Click any part in the scene to open its data sheet. Colored dots moving along the board are data on the buses.'); },
+  tour(){ tour.start([
+    { t:'The motherboard', x:'The city plan. Every part plugs into it, and the copper traces inside carry address, data and control signals.', obj: current.boardG },
+    { t:'The CPU', x:'The part that thinks. It fetches, decodes and executes instructions — billions per second.', obj: current.cpuG },
+    { t:'Cooling', x:'Nearly all the electricity a chip uses becomes heat. The heat spreader, heatsink and fan move it into the air.', obj: current.cooler },
+    { t:'Memory', x:'DRAM stores bits as charge on tiny capacitors. The pulsing you see is refresh: every cell is read and rewritten before it leaks away.', obj: current.ramG },
+    { t:'The GPU', x:'Thousands of small cores running the same math on huge batches of data. That is also why it trains neural networks.', obj: current.gpuG },
+    { t:'Storage', x:'NVMe SSD (no moving parts, microseconds) versus a hard disk (spinning platters, milliseconds).', obj: current.hddG },
+    { t:'Power and I/O', x:'The PSU feeds 12 V to voltage regulators that step it down to ~1 V for the CPU. USB and Ethernet bring the outside world in.', obj: current.ioG },
+  ]); } });
 addScene({ id:'cycle', label:'Von Neumann cycle', phase:'Phase 2', phaseDesc:'fetch · decode · execute · write-back', build: buildCycle,
   panel(){ return `<h1>The von Neumann cycle</h1><p class="lead">fetch → decode → execute → write-back</p>
     <p>A small program sits in memory as binary. Press <b>Play</b> or <b>Step</b> and watch the program counter (PC) walk through it: each step lights one bus and updates the register panel. ${sim()}</p>
@@ -1257,19 +1435,6 @@ addScene({ id:'cycle', label:'Von Neumann cycle', phase:'Phase 2', phaseDesc:'fe
     { t:'The whole program', x:'The rest runs: two more instructions and a store back to memory. Press Play any time.', obj: current.cpu, run(){ current.play(); }, dwell: 9000 },
   ]); } });
 
-/* ---- register the Phase 1 machine scene ---- */
-addScene({ id:'machine', label:'The computer', phase:'Phase 1', phaseDesc:'every part of a desktop computer', build: buildMachine,
-  panel(){ return dsPanel(DS.motherboard, 'Click any part in the scene to open its data sheet. Colored dots moving along the board are data on the buses.'); },
-  tour(){ tour.start([
-    { t:'The motherboard', x:'The city plan. Every part plugs into it, and the copper traces inside carry address, data and control signals.', obj: current.boardG },
-    { t:'The CPU', x:'The part that thinks. It fetches, decodes and executes instructions — billions per second.', obj: current.cpuG },
-    { t:'Cooling', x:'Nearly all the electricity a chip uses becomes heat. The heat spreader, heatsink and fan move it into the air.', obj: current.cooler },
-    { t:'Memory', x:'DRAM stores bits as charge on tiny capacitors. The pulsing you see is refresh: every cell is read and rewritten before it leaks away.', obj: current.ramG },
-    { t:'The GPU', x:'Thousands of small cores running the same math on huge batches of data. That is also why it trains neural networks.', obj: current.gpuG },
-    { t:'Storage', x:'NVMe SSD (no moving parts, microseconds) versus a hard disk (spinning platters, milliseconds).', obj: current.hddG },
-    { t:'Power and I/O', x:'The PSU feeds 12 V to voltage regulators that step it down to ~1 V for the CPU. USB and Ethernet bring the outside world in.', obj: current.ioG },
-  ]); } });
-
 /* ===== 10_datacenter.html ===== */
 
 /* =====================================================================
@@ -1283,19 +1448,23 @@ function buildDataCenter(){
   register(hall, DS.dc_row); addLabel(hall, 'Data center hall', 0, .5, 17.2, {size:16});
 
   const racks = [], ledStrips = [];
+  const computeItems = [], switchItems = [];
   for (let r = 0; r < ROWS; r++){
     const row = group(0, 0, -10 + r * 10); hall.add(row);
     for (let i = 0; i < PER; i++){
       const rk = group(-20 + i * 8, 0, 0); row.add(rk);
-      rk.add(box(3.2, 9, 1.6, M.std(0x151b23, {r:.6}), 0, 4.5, 0));                 // cabinet
-      for (let t = 0; t < 18; t++) rk.add(box(2.9, .32, 1.3, M.std(0x1f2a36, {r:.5}), 0, .6 + t * .42, 0));   // compute trays
-      for (let t = 0; t < 9; t++)  rk.add(box(2.9, .32, 1.3, M.std(0x23303d), 0, 8.2 - t * .3, 0));          // NVLink switch trays
+      rk.add(box(3.2, 9, 1.6, M.std(0x151b23, {r:.6}), 0, 4.5, 0));
+      const rx = -20 + i * 8, rz = -10 + r * 10;
+      for (let t = 0; t < 18; t++) computeItems.push({w:2.9, h:.28, d:1.35, x:rx, y:.55 + t * .38, z:rz});
+      for (let t = 0; t < 9; t++)  switchItems.push({w:2.9, h:.22, d:1.35, x:rx, y:7.55 + t * .26, z:rz});
       const strip = box(.08, 8.4, .08, M.glow(C.warn, {i:.5}), 1.64, 4.5, .7); rk.add(strip); ledStrips.push(strip);
       addLabel(rk, `R${r + 1}-${i + 1}`, 0, 9.6, 0, {size:14});
       register(rk, DS.dc_rack); racks.push(rk);
     }
     const pipe = cyl(.16, .16, PER * 8 - 2, M.metal(C.blue), 0, .35, 2.2, 12); pipe.rotation.z = Math.PI / 2; row.add(pipe);
   }
+  instancedBoxes(hall, computeItems, M.std(0x2a3a4c, {r:.45, m:.25}));
+  instancedBoxes(hall, switchItems, M.std(0x3a5168, {r:.4, m:.3}));
   const cdus = [];
   for (let r = 0; r < ROWS; r++){
     const c = group(24, 0, -10 + r * 10); hall.add(c); c.add(box(2.6, 5, 2, M.std(0x1c2733)));
@@ -1304,7 +1473,9 @@ function buildDataCenter(){
   }
   const spine = group(0, 0, 6); hall.add(spine);
   spine.add(box(46, 1.2, 2.2, M.std(0x1a2330)));
-  for (let i = 0; i < 12; i++) spine.add(box(1.6, .9, 1.6, M.glow(C.teal, {i:.25}), -21 + i * 3.8, 1.05, 0));
+  const spines = [];
+  for (let i = 0; i < 12; i++) spines.push({w:1.6, h:.9, d:1.6, x:-21 + i * 3.8, y:1.05, z:0});
+  instancedBoxes(spine, spines, M.glow(C.teal, {i:.25}));
   addLabel(spine, 'Network fabric — spine / leaf switches', 0, 2.6, 0, {size:11});
   register(spine, DS.dc_network);
   const sub = group(-30, 0, 0); hall.add(sub); sub.add(box(5, 2.4, 3, M.std(0x2a303a))); sub.add(cyl(.2, .2, 5, M.metal(C.silver), 0, 3.5, 0));
@@ -1340,11 +1511,9 @@ function buildDataCenter(){
     const inf = m === 'inference', trn = m === 'training';
     reqIn.on = tokOut.on = toRack.on = inf;
     fw.forEach(f => f.on = trn); bw.forEach(f => f.on = trn); grad.forEach(f => { f.on = trn; f.speed = 2.2; });
-    if (m === 'overview') framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.2, 1.4);
-    if (inf) flyTo(new THREE.Vector3(8, 9, 26), new THREE.Vector3(0, 3, 4), 1.5);
-    if (trn) flyTo(new THREE.Vector3(0, 26, 24), new THREE.Vector3(0, 2, -2), 1.5);
-    if (m === 'cooling') flyTo(new THREE.Vector3(30, 10, 12), new THREE.Vector3(22, 3, -2), 1.5);
+    framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.25, 1.2);
     $id('hint').textContent = MODE_TEXT[m];
+    if (typeof dcPanel === 'function') setPanel(dcPanel(m));
   }
   dcTabs.onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
   updaters.push((dt, t) => {
@@ -1361,25 +1530,31 @@ function buildDataCenter(){
   framePoints([new THREE.Vector3(-33, 0, -14), new THREE.Vector3(28, 10, 17)], 1.2, .01);
 }
 
-addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:'how a DC serves an LLM response', build: buildDataCenter,
-  panel(){ return `<h1>Inside a data center</h1><p class="lead">from a prompt to a trained model</p>
-    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons at the left of the scene to switch between <b>Inference</b>, <b>Training</b> and <b>Power &amp; cooling</b>. Flow animations are ${sim()}.</p>
-    <h2>Inference: answering a prompt</h2><ol>
+function dcPanel(mode){
+  const intro = `<h1>Inside a data center</h1><p class="lead">from a prompt to a trained model</p>
+    <p>Racks line up in rows. Each rack here stands for a liquid-cooled NVIDIA GB200 NVL72 cabinet: 72 GPUs acting as one computer. Use the buttons at the left of the scene to switch modes. Flow animations are ${sim()}.</p>`;
+  const inference = `<h2>Inference: answering a prompt</h2><ol>
     <li><b>Your text arrives</b> at the load balancer / API gateway over the internet.</li>
     <li><b>It is turned into tokens</b> — integer IDs from a vocabulary — and embedded into vectors.</li>
     <li><b>The weights are already in GPU memory</b> (HBM). A large model is split across many GPUs, which is why serving it needs whole racks.</li>
     <li><b>Forward pass</b>: the tokens flow through dozens of transformer layers, each multiplying by weight matrices.</li>
     <li><b>Sampling</b>: the output is a probability for every token in the vocabulary; the next token is chosen and appended.</li>
     <li><b>Repeat</b> — one token at a time, which is why long answers take longer.</li></ol>
-    <p>Two phases with different economics. The first token pays the <b>prefill</b> cost (processing the whole prompt). Each later token is a <b>decode</b> step: it reads all the weights but does little math, so it is limited by memory bandwidth rather than compute. That is why data center GPUs chase HBM bandwidth.</p>
-    <h2>Training: how the model got that way</h2><ol>
+    <p>The first token pays the <b>prefill</b> cost. Each later token is a <b>decode</b> step, limited by memory bandwidth rather than compute.</p>`;
+  const training = `<h2>Training: how the model got that way</h2><ol>
     <li><b>Forward pass</b> on a batch of examples (green, rising).</li>
     <li><b>Loss</b> — compare the prediction with the real next token.</li>
     <li><b>Backward pass</b> (orange, falling): the chain rule gives a gradient for every weight.</li>
-    <li><b>All-reduce</b> (violet): every GPU exchanges gradients with every other so the copies stay identical. This is the step that needs NVLink inside the rack and InfiniBand or Ethernet between racks.</li>
-    <li><b>Optimizer step</b>: nudge every weight against its gradient. Repeat, trillions of times.</li></ol>
-    <h2>Why a data center and not one PC</h2><p>The weights, gradients and optimizer state of a frontier model far exceed what one GPU holds, so the model is split across thousands of GPUs that must behave as one.</p>
-    <div class="src"><b>Sources</b><ul><li>${SRC.gb200}</li></ul></div>`; },
+    <li><b>All-reduce</b> (violet): every GPU exchanges gradients so the copies stay identical.</li>
+    <li><b>Optimizer step</b>: nudge every weight against its gradient. Repeat, trillions of times.</li></ol>`;
+  const cooling = `<h2>Power and cooling</h2>
+    <p>Utility power enters at the substation and is carried to the racks. At roughly 120 kW per GB200 NVL72 rack, liquid loops move heat to a coolant distribution unit. Amber packets in this mode are power; the CDU labels mark the liquid loop. ${sim()}</p>`;
+  const overview = `<h2>Why a data center and not one PC</h2><p>The weights, gradients and optimizer state of a frontier model far exceed what one GPU holds, so the model is split across thousands of GPUs that must behave as one.</p>`;
+  const body = mode === 'inference' ? inference : mode === 'training' ? training : mode === 'cooling' ? cooling : overview + inference + training;
+  return intro + body + `<div class="src"><b>Sources</b><ul><li>${SRC.gb200}</li></ul></div>`;
+}
+addScene({ id:'datacenter', label:'Data center', phase:'Data center', phaseDesc:'how a DC serves an LLM response', build: buildDataCenter,
+  panel(){ return dcPanel(current && current.mode ? current.mode : 'overview'); },
   tour(){ tour.start([
     { t:'The hall', x:'Rows of racks in a hall. Cold coolant in, hot coolant out; the heat ends up outside the building.', obj: current.hall },
     { t:'One rack, one computer', x:'A GB200 NVL72 rack holds 72 GPUs and 36 CPUs joined by NVLink, so they act as a single accelerator.', obj: current.racks[7] },
@@ -1475,8 +1650,8 @@ function buildNeuromorphic(){
     const n = group(x, 0, z); root.add(n);
     const body = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 16), M.glow(C.teal, {i:.35})); body.position.y = .8; n.add(body);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .025, 8, 24), M.std(C.grey)); ring.position.y = .8; ring.rotation.x = Math.PI / 2; n.add(ring);
-    addLabel(n, 'Neuron', 0, 1.5, 0, {size:11});
-    register(n, { name:'Neuron', sub:'a spiking node', what:'A unit that collects incoming spikes and, when they push it over a threshold, emits one brief pulse.', why:'It does work only when a spike arrives. A conventional processor switches on every clock cycle whether or not there is anything to compute.', specs:[['Neurons in Hala Point', '1.15 billion <span class="sim">Intel, published</span>'], ['Neurons in this scene', `${N * N} ${sim()}`]], sits:'On the chip, wired to the synapses beside it.' });
+    if (i === 24) addLabel(n, 'Neurons', 0, 1.7, 0, {size:13});
+    register(n, { name:'Neuron', sub:'a spiking node', what:'A unit that collects incoming spikes and, when they push it over a threshold, emits one brief pulse.', why:'It does work only when a spike arrives. A conventional processor switches on every clock cycle whether or not there is anything to compute.', specs:[['Neurons in Hala Point', '1.15 billion <span class="pub">Intel, published</span>'], ['Neurons in this scene', `${N * N} ${sim()}`]], sits:'On the chip, wired to the synapses beside it.' });
     cells.push({ g:n, body, ring, phase: Math.random() * 6.28, rate: .6 + Math.random() * .9 });
   }
   const links = [];
@@ -1485,10 +1660,12 @@ function buildNeuromorphic(){
     if (i % N !== N - 1) links.push([i, i + 1, c + 1.1, r, false]);
     if (i < N * (N - 1)) links.push([i, i + N, c, r + 1.1, true]);
   }
+  const synH = [], synV = [];
   for (const [, , x, z, vert] of links){
-    const m = cyl(.018, .018, 2.2, M.std(vert ? C.violet : C.blue, {r:.4, m:.6}), x, .8, z, 6);
-    m.rotation.set(vert ? Math.PI / 2 : 0, 0, vert ? 0 : Math.PI / 2); root.add(m);
+    (vert ? synV : synH).push({w:.036, h:2.2, d:.036, x, y:.8, z, rx: vert ? Math.PI / 2 : 0, rz: vert ? 0 : Math.PI / 2});
   }
+  instancedBoxes(root, synH, M.std(C.blue, {r:.4, m:.6}));
+  instancedBoxes(root, synV, M.std(C.violet, {r:.4, m:.6}));
   /* spikes travel along synapses: one fixed pool, no per-frame allocation */
   const spikes = [], POOL = 26;
   for (let i = 0; i < POOL; i++){
@@ -1517,7 +1694,7 @@ function buildNeuromorphic(){
       s.m.position.set(s.a.x + (s.b.x - s.a.x) * s.k, .8, s.a.z + (s.b.z - s.a.z) * s.k);
     }
   });
-  framePoints([new THREE.Vector3(-7, 0, -7), new THREE.Vector3(7, 1.6, 7)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-7, 0, -7), new THREE.Vector3(7, 1.6, 7)], 1.25, 1.3);
   return { cells, spikes };
 }
 addScene({ id:'neuromorphic', label:'Neuromorphic', phase:'Phase 3 · Neuromorphic computing', phaseDesc:'neurons that fire only when they must',
@@ -1547,8 +1724,10 @@ function buildPim(){
   const banks = [], units = [];
   for (let b = 0; b < 3; b++){
     const bank = group(-8 + b * 8, 0, 0); root.add(bank);
+    const cells = [];
     for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++)
-      bank.add(box(.5, .5, .5, M.std(0x1d6b3a, {r:.5}), (c - 4.5) * .7, .45, (r - 1.5) * .7));
+      cells.push({w:.5, h:.5, d:.5, x:(c - 4.5) * .7, y:.45, z:(r - 1.5) * .7});
+    instancedBoxes(bank, cells, M.std(0x1d6b3a, {r:.5}));
     addLabel(bank, b === 1 ? 'Memory bank with compute units' : 'Memory bank', 0, 2.3, 0, {size:12});
     register(bank, { name:'Memory bank with compute units', sub:'PIM', what:'A block of memory cells with small arithmetic units placed beside them.', why:'The units add and multiply values that are already inside the bank, so the data never crosses a bus.', specs:[['Compared with', 'a processor that must fetch every value']], sits:'Inside the memory chip.' });
     banks.push(bank);
@@ -1560,7 +1739,7 @@ function buildPim(){
   const normal = packetStream(root, [[-8, .45, 0], [0, 2.6, 3], [10, .8, 5]], {color:C.warn, n:14, speed:1.4, size:.09, loop:true});
   const back = packetStream(root, [[10, .8, 4.2], [0, 2.2, -3], [-8, .45, -.3]], {color:C.grey, n:10, speed:1.4, size:.08, loop:true});
   const pimFlow = packetStream(root, [[-9.6, .45, 2.4], [-6.4, .45, 2.4]], {color:C.green, n:8, speed:1.2, size:.08, loop:true});
-  framePoints([new THREE.Vector3(-13, 0, -2), new THREE.Vector3(13, 1.4, 6.2)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-13, 0, -2), new THREE.Vector3(13, 1.4, 6.2)], 1.25, 1.3);
   return { banks, units, normal, back, pimFlow };
 }
 addScene({ id:'pim', label:'In-memory compute', phase:'Phase 3 · Processing in memory', phaseDesc:'the arithmetic happens inside the memory chip',
@@ -1630,7 +1809,7 @@ function buildQuantum(){
     const on = step === 3;
     bell.children.forEach((c, i) => { if (c.isMesh) c.material.emissiveIntensity = (i < 2 ? .7 : .2) * (on ? 1 : .4) + .1; });
   });
-  framePoints([new THREE.Vector3(-8, 0, -4), new THREE.Vector3(10, 5, 5)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-8, 0, -4), new THREE.Vector3(10, 5, 5)], 1.2, 1.3);
   return { gates, blobs, sphere, arrow, bell, wires };
 }
 
@@ -1689,7 +1868,7 @@ function buildPhotonic(){
     const k = Math.floor(t * 2) % 4;
     cells.forEach((cell, i) => { cell.material.emissiveIntensity = ((i / 4) | 0) === k || i % 4 === k ? 1.4 : .15; });
   });
-  framePoints([new THREE.Vector3(-12, 0, -3), new THREE.Vector3(12, 2, 8)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-12, 0, -3), new THREE.Vector3(12, 2, 8)], 1.2, 1.3);
   return { chips, grid9 };
 }
 addScene({ id:'photonic', label:'Photonic', phase:'Phase 3 · Photonic computing', phaseDesc:'light carries the data',
@@ -1734,7 +1913,7 @@ function buildThermo(){
     waste.visible = phase === 1;
     bits.forEach(b => b.children[0].material.color.set(phase === 1 ? C.red : 0x8a94a6));
   });
-  framePoints([new THREE.Vector3(-8, 0, -3), new THREE.Vector3(7, 2.5, 2)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-8, 0, -3), new THREE.Vector3(7, 2.5, 2)], 1.2, 1.3);
   return { bits, rev, waste, wall };
 }
 addScene({ id:'thermo', label:'Reversible & thermodynamic', phase:'Phase 3 · Reversible and thermodynamic', phaseDesc:'the energy floor of computation',
@@ -1790,7 +1969,7 @@ function buildAnalog(){
     const k = Math.floor(t * 1.5) % N;
     cells.forEach((cell, i) => { cell.material.emissiveIntensity = ((i / N) | 0) === k || i % N === k ? 1.3 : .2; });
   });
-  framePoints([new THREE.Vector3(-9, 0, -3.5), new THREE.Vector3(11, 2.5, 3.5)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-9, 0, -3.5), new THREE.Vector3(11, 2.5, 3.5)], 1.2, 1.3);
   return { cross, line, cells };
 }
 addScene({ id:'analog', label:'Analog & bio-inspired', phase:'Phase 3 · Analog and bio-inspired', phaseDesc:'values as signals, not bits',
@@ -1821,11 +2000,11 @@ addScene({ id:'analog', label:'Analog & bio-inspired', phase:'Phase 3 · Analog 
 const P3CMP = [
   ['Conventional CPU', 'Not collected here', 'Nanoseconds', 'Not collected here', 'Scaled', 'Every desktop and server.'],
   ['GPU', 'Not collected here', 'Nanoseconds', 'Not collected here', 'Scaled', 'Every AI data center.'],
-  ['Neuromorphic', 'Over 15 TOPS/W (8-bit) <span class="sim">Intel, published</span>', 'Not published', 'Up to 20 petaops <span class="sim">Intel, published</span>', 'Research', 'Hala Point, 1,152 chips.'],
-  ['Processing in memory', 'Over 70% lower energy <span class="sim">Samsung, published</span>', 'Not published', 'Over 2× system performance <span class="sim">Samsung, published</span>', 'Research', 'HBM-PIM, tested in customer systems.'],
+  ['Neuromorphic', 'Over 15 TOPS/W (8-bit) <span class="pub">Intel, published</span>', 'Not published', 'Up to 20 petaops <span class="pub">Intel, published</span>', 'Research', 'Hala Point, 1,152 chips.'],
+  ['Processing in memory', 'Over 70% lower energy <span class="pub">Samsung, published</span>', 'Not published', 'Over 2× system performance <span class="pub">Samsung, published</span>', 'Research', 'HBM-PIM, tested in customer systems.'],
   ['Quantum', 'Not published', 'Not published', 'Not published', 'Research', 'No fault-tolerant machine exists.'],
-  ['Photonic', 'Not published', 'Not published', '114 Tbps interconnect bandwidth <span class="sim">Lightmatter, published</span>', 'Commercial, early', 'Interconnect is a product; compute is not.'],
-  ['Reversible / thermodynamic', 'kT ln 2 per bit erased = 2.9 × 10⁻²¹ J <span class="sim">calculated</span>', 'Not published', 'Not published', 'Research', 'The floor for erasing a bit.'],
+  ['Photonic', 'Not published', 'Not published', '114 Tbps interconnect bandwidth <span class="pub">Lightmatter, published</span>', 'Commercial, early', 'Interconnect is a product; compute is not.'],
+  ['Reversible / thermodynamic', 'kT ln 2 per bit erased = 2.9 × 10⁻²¹ J <span class="pub">calculated</span>', 'Not published', 'Not published', 'Research', 'The floor for erasing a bit.'],
   ['Analog', 'Not published', 'Not published', 'Not published', 'Samples', 'Mythic M1, samples available.'],
 ];
 /* maturity categories and their colours. Height carries no meaning in this scene. */
@@ -1836,23 +2015,21 @@ function buildDashboard(){
   const blocks = [];
   P3CMP.forEach((row, i) => {
     const col = i % 4, rowNo = Math.floor(i / 4);
-    const g = group(-4.5 + col * 3, 0, -1 + rowNo * 2.6); root.add(g);
+    const g = group(-5.4 + col * 3.6, 0, -1.4 + rowNo * 3.1); root.add(g);
     const b = box(2.2, .5, 1.8, M.glow(P3COLOR[row[4]] || C.grey, {i:.6}), 0, .25, 0); g.add(b);
     blocks.push(b);
-    const words = row[0].split(' ');
-    addLabel(g, words[0], 0, 1.15, 0, {size:12});
-    addLabel(g, words.slice(1).join(' '), 0, 1.7, 0, {size:12});
+    addLabel(g, row[0], 0, 1.25, 0, {size:12});
     register(b, { name:row[0], sub:row[4], what:`Energy: ${row[1].replace(/<[^>]+>/g, '')}. Latency: ${row[2]}. Throughput: ${row[3].replace(/<[^>]+>/g, '')}.`, why:row[5], specs:[['Maturity', row[4]]], sits:'One block per approach.' });
   });
   /* the key: what each colour means */
   P3CAT.forEach(([name, color], k) => {
-    const g = group(-4.5 + k * 3, 0, 4.6); root.add(g);
+    const g = group(-5.4 + k * 3.6, 0, 5.4); root.add(g);
     g.add(box(.5, .5, .5, M.glow(color, {i:.6}), -1.3, .25, 0));
     addLabel(g, name, .35, .45, 0, {size:12});
   });
   addLabel(root, 'Colour shows maturity. Block size is not a ranking.', 0, 5.6, 4.6, {size:13});
   updaters.push((dt, t) => { blocks.forEach((b, i) => { b.material.emissiveIntensity = .5 + Math.max(0, Math.sin(t * 1.5 + i * .7)) * .3; }); });
-  framePoints([new THREE.Vector3(-7, 0, -2.5), new THREE.Vector3(7, 5, 6)], 1.6, 1.3);
+  framePoints([new THREE.Vector3(-7, 0, -2.5), new THREE.Vector3(7, 5, 6)], 1.25, 1.3);
   return { blocks };
 }
 addScene({ id:'dashboard', label:'Compare', phase:'Phase 3 · Comparing the approaches', phaseDesc:'the approaches side by side',
@@ -2050,7 +2227,7 @@ const UNIT1 = [
     goal:'explain how a solid-state drive and a hard disk each store a bit.',
     sections:[
       { h:'The idea', t:'Storage keeps your files when the power is off. The two kinds work in completely different ways.' },
-      { h:'Solid-state drive (SSD)', t:'An SSD has no moving parts. It traps {electron} in tiny cells. A trapped charge means one value, an empty cell means the other. The charge stays put with no power at all.' },
+      { h:'Solid-state drive (SSD)', t:'An SSD has no moving parts. It traps {electron}s in tiny cells. A trapped charge means one value, an empty cell means the other. The charge stays put with no power at all.' },
       { h:'Hard disk drive (HDD)', t:'A hard disk stores data as magnetised patches on spinning discs. An arm with a read head flies just above the surface to read and write. Finding data means moving the arm and waiting for the disc to turn.' },
       { h:'How they compare', t:'A hard disk is the cheapest storage for each terabyte, so archives and backups still use it. A solid-state drive reaches data far faster, so it is used for the system and programs. This drive, a Samsung 990 PRO, reads at up to 7,450 megabytes per second. That figure and the source are in its data sheet: click the small board without moving parts.' },
     ],
@@ -2068,7 +2245,7 @@ const UNIT2 = [
     goal:'follow one instruction from memory to a stored answer.',
     sections:[
       { h:'The idea', t:'A program is a list of {instruction} kept in memory. The processor walks through them one at a time. This is called the stored-program idea, and it is why one machine can run any program: a program is only data.' },
-      { h:'Fetch', t:'The processor looks at a counter called the program counter, which holds the {address} of the next instruction. It asks memory for the value at that address and puts the answer in a {register} called the instruction register. Then it adds one to the counter.' },
+      { h:'Fetch', t:'The processor looks at a counter called the program counter, which holds the {address} of the next instruction. It asks memory for the value at that address and puts the answer in a {register} called the instruction register. After the instruction finishes, it adds one to the counter.' },
       { h:'Decode', t:'The instruction is a pattern of bits. The control unit reads the pattern to work out what to do and which registers to use. In this scene the instructions have been made short so you can read them.' },
       { h:'Execute and write back', t:'The arithmetic unit carries out the maths. The answer is written into a register or sent back to memory. Then the whole loop starts again on the next instruction.' },
       { h:'The bottleneck', t:'In this design the instruction and the data travel on the same wires, so the processor cannot fetch an instruction and a number at the same moment. The processor often waits for memory. Press Starve the CPU to see this.' },
@@ -2222,7 +2399,7 @@ const UNIT6 = [
       { q:'What does a neuromorphic chip send?', a:['Brief pulses only when something happens', 'Numbers on every clock tick', 'Light pulses'], correct:0 },
       { q:'Why does it save energy?', a:['Quiet units do little work, and data does not travel far', 'It has no memory', 'It runs at a higher voltage'], correct:0 },
     ],
-    try:'Press Play and watch the pulses travel between units.' },
+    try:'Watch the amber pulses travel between units. The scene runs on its own; there is no Play button here.' },
 
   { id:'pim', scene:'pim', unit:'Unit 6 · New ways to compute', title:'Computing inside memory',
     goal:'explain why doing maths where the data is stored saves energy.',
@@ -2250,18 +2427,19 @@ const UNIT6 = [
       { q:'Does a quantum computer try every answer at once and read them all?', a:['No. It uses interference so right answers stand out, and measures one result', 'Yes, always', 'Only for small problems'], correct:0 },
       { q:'What is a qubit?', a:['A bit that can be held in a blend of 0 and 1', 'A larger byte', 'A type of memory'], correct:0 },
     ],
-    try:'Press Step and watch two qubits become linked into a shared state.' },
+    try:'Watch the circuit advance on its own and see the two qubits become linked into a shared state.' },
 
   { id:'photonic', scene:'photonic', unit:'Unit 6 · New ways to compute', title:'Computing with light',
     goal:'explain why light can carry more data with less heat.',
     sections:[
       { h:'The idea', t:'Today\'s chips send data through copper wires and through optical cables that change it from electrical to light. Both steps generate heat. The idea here is to keep it light all the way through.' },
       { h:'Why light', t:'A {photon} has no charge. Beams of light can pass through each other without interfering, so many signals can share one guide without interacting.' },
-      { h:'The trade', t:'Light moves and mixes signals well but does not store them well: it cannot sit still and wait. So the most realistic use is moving data between chips, while chips with memory do the remembering. Other designs use analogue physics for the maths' },
+      { h:'The trade', t:'Light moves and mixes signals well but does not store them well: it cannot sit still and wait. So the most realistic use is moving data between chips, while chips with memory do the remembering. Other designs use analogue physics for the maths.' },
       { h:'Real examples', t:'Lightmatter\'s interconnect is an early product. Other optical designs are research. The panel lists published figures with sources.' },
     ],
     quiz:[
       { q:'What is light best at in a computer?', a:['Moving many signals at once with little heat', 'Storing data for a long time', 'Replacing every part of a chip today'], correct:0 },
+      { q:'Why is light harder to use for storing data?', a:['It cannot sit still and wait the way a memory cell can', 'It is heavier than copper', 'It always turns into heat immediately'], correct:0 },
     ],
     try:'Watch light pulses pass through the guide without turning back into electrical signals.' },
 
@@ -2277,7 +2455,7 @@ const UNIT6 = [
       { q:'What does the Landauer limit describe?', a:['The smallest energy cost of erasing one bit', 'The fastest a chip can run', 'The most memory a chip can hold'], correct:0 },
       { q:'Are today\'s chips near this limit?', a:['No. They use about a billion times more energy per operation', 'Yes, exactly at it', 'They are below it'], correct:0 },
     ],
-    try:'Press Step and watch a bit being erased.' },
+    try:'Watch the bits change colour as the scene shows erasure and heat on its own.' },
 
   { id:'analog', scene:'analog', unit:'Unit 6 · New ways to compute', title:'Storing numbers as measurements, not digits',
     goal:'explain what analog computing is and its main weakness.',
@@ -2318,7 +2496,7 @@ const UNIT6 = [
       { q:'What makes a quantum program useful?', a:['Interference that makes the right answer likely to be measured', 'It tries every answer and reads them all out', 'It runs at a higher clock speed'], correct:0 },
       { q:'What happens when you measure a qubit?', a:['You get one ordinary result, 0 or 1', 'You see every possibility at once', 'The qubit keeps its blend unchanged'], correct:0 },
     ],
-    try:'Step through the circuit on the Quantum tab and watch the probabilities change after each gate.' },
+    try:'Watch the circuit on the Quantum tab and follow the live step text as the probabilities change after each gate.' },
   { id:'photonic-limits', scene:'photonic', unit:'Unit 6 · New ways to compute', title:'Optical computing: light versus electrons',
     goal:'explain why light is good at moving data and harder to use for logic.',
     sections:[
@@ -2331,8 +2509,8 @@ const UNIT6 = [
       { q:'Why can many optical signals share one channel?', a:['Photons hardly affect one another', 'Photons are heavier than electrons', 'Light travels more slowly'], correct:0 },
       { q:'What is the main difficulty in building an optical processor?', a:['Making light switch light, and converting between light and electricity', 'Light produces too much heat', 'Light cannot carry information'], correct:0 },
     ],
-    try:'On the Photonic tab, watch how light passes through the mesh and where the pattern of bright and dark spots forms.' },
-  { id:'thermo-landauer', scene:'thermo', unit:'Unit 6 · New ways to compute', title:'The energy cost of forgetting',
+    try:'On the Photonic tab, watch the lit row and column meet in the matrix cells.' },
+  { id:'thermo-landauer', scene:'thermo', unit:'Unit 6 · New ways to compute', title:'Landauer\'s limit: why the floor exists',
     goal:'explain Landauer\'s limit and why it matters for the future of computing.',
     sections:[
       { h:'Two kinds of cost', t:'Running a chip costs energy in two ways. Most of it is lost as {heat} because real circuits push current through resistance. That waste could in principle be engineered away. A much smaller cost is fundamental and cannot be removed.' },
@@ -2358,7 +2536,7 @@ const UNIT6 = [
       { q:'What is the main weakness of analog computing?', a:['Values drift with noise and errors build up', 'It is too slow', 'It cannot do multiplication'], correct:0 },
       { q:'How do real analog designs limit errors?', a:['Use few analog steps and let digital circuits handle exact work', 'Cool the chip to near absolute zero', 'Repeat every calculation with larger voltages'], correct:0 },
     ],
-    try:'On the Analog tab, watch how a stored value drifts over time.' },
+    try:'On the Analog tab, watch the signal height stand for a number, and the crossbar light up as a row and column meet.' },
 ];
 
 /* ===== 22_lessons_all.html ===== */
@@ -2373,7 +2551,6 @@ const LESSONS = [].concat(UNIT1, UNIT2, UNIT3, UNIT4, UNIT5, UNIT6);
    ===================================================================== */
 buildTabs();
 wireLessons();
-readme();
 showScene('machine');
 resize(); loop();
 $('#loading').style.display = 'none';

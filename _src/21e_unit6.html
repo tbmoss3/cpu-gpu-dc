@@ -26,7 +26,7 @@ const UNIT6 = [
       { q:'What does a neuromorphic chip send?', a:['Brief pulses only when something happens', 'Numbers on every clock tick', 'Light pulses'], correct:0 },
       { q:'Why does it save energy?', a:['Quiet units do little work, and data does not travel far', 'It has no memory', 'It runs at a higher voltage'], correct:0 },
     ],
-    try:'Press Play and watch the pulses travel between units.' },
+    try:'Watch the amber pulses travel between units. The scene runs on its own; there is no Play button here.' },
 
   { id:'pim', scene:'pim', unit:'Unit 6 · New ways to compute', title:'Computing inside memory',
     goal:'explain why doing maths where the data is stored saves energy.',
@@ -54,18 +54,19 @@ const UNIT6 = [
       { q:'Does a quantum computer try every answer at once and read them all?', a:['No. It uses interference so right answers stand out, and measures one result', 'Yes, always', 'Only for small problems'], correct:0 },
       { q:'What is a qubit?', a:['A bit that can be held in a blend of 0 and 1', 'A larger byte', 'A type of memory'], correct:0 },
     ],
-    try:'Press Step and watch two qubits become linked into a shared state.' },
+    try:'Watch the circuit advance on its own and see the two qubits become linked into a shared state.' },
 
   { id:'photonic', scene:'photonic', unit:'Unit 6 · New ways to compute', title:'Computing with light',
     goal:'explain why light can carry more data with less heat.',
     sections:[
       { h:'The idea', t:'Today\'s chips send data through copper wires and through optical cables that change it from electrical to light. Both steps generate heat. The idea here is to keep it light all the way through.' },
       { h:'Why light', t:'A {photon} has no charge. Beams of light can pass through each other without interfering, so many signals can share one guide without interacting.' },
-      { h:'The trade', t:'Light moves and mixes signals well but does not store them well: it cannot sit still and wait. So the most realistic use is moving data between chips, while chips with memory do the remembering. Other designs use analogue physics for the maths' },
+      { h:'The trade', t:'Light moves and mixes signals well but does not store them well: it cannot sit still and wait. So the most realistic use is moving data between chips, while chips with memory do the remembering. Other designs use analogue physics for the maths.' },
       { h:'Real examples', t:'Lightmatter\'s interconnect is an early product. Other optical designs are research. The panel lists published figures with sources.' },
     ],
     quiz:[
       { q:'What is light best at in a computer?', a:['Moving many signals at once with little heat', 'Storing data for a long time', 'Replacing every part of a chip today'], correct:0 },
+      { q:'Why is light harder to use for storing data?', a:['It cannot sit still and wait the way a memory cell can', 'It is heavier than copper', 'It always turns into heat immediately'], correct:0 },
     ],
     try:'Watch light pulses pass through the guide without turning back into electrical signals.' },
 
@@ -81,7 +82,7 @@ const UNIT6 = [
       { q:'What does the Landauer limit describe?', a:['The smallest energy cost of erasing one bit', 'The fastest a chip can run', 'The most memory a chip can hold'], correct:0 },
       { q:'Are today\'s chips near this limit?', a:['No. They use about a billion times more energy per operation', 'Yes, exactly at it', 'They are below it'], correct:0 },
     ],
-    try:'Press Step and watch a bit being erased.' },
+    try:'Watch the bits change colour as the scene shows erasure and heat on its own.' },
 
   { id:'analog', scene:'analog', unit:'Unit 6 · New ways to compute', title:'Storing numbers as measurements, not digits',
     goal:'explain what analog computing is and its main weakness.',
@@ -122,7 +123,7 @@ const UNIT6 = [
       { q:'What makes a quantum program useful?', a:['Interference that makes the right answer likely to be measured', 'It tries every answer and reads them all out', 'It runs at a higher clock speed'], correct:0 },
       { q:'What happens when you measure a qubit?', a:['You get one ordinary result, 0 or 1', 'You see every possibility at once', 'The qubit keeps its blend unchanged'], correct:0 },
     ],
-    try:'Step through the circuit on the Quantum tab and watch the probabilities change after each gate.' },
+    try:'Watch the circuit on the Quantum tab and follow the live step text as the probabilities change after each gate.' },
   { id:'photonic-limits', scene:'photonic', unit:'Unit 6 · New ways to compute', title:'Optical computing: light versus electrons',
     goal:'explain why light is good at moving data and harder to use for logic.',
     sections:[
@@ -135,8 +136,8 @@ const UNIT6 = [
       { q:'Why can many optical signals share one channel?', a:['Photons hardly affect one another', 'Photons are heavier than electrons', 'Light travels more slowly'], correct:0 },
       { q:'What is the main difficulty in building an optical processor?', a:['Making light switch light, and converting between light and electricity', 'Light produces too much heat', 'Light cannot carry information'], correct:0 },
     ],
-    try:'On the Photonic tab, watch how light passes through the mesh and where the pattern of bright and dark spots forms.' },
-  { id:'thermo-landauer', scene:'thermo', unit:'Unit 6 · New ways to compute', title:'The energy cost of forgetting',
+    try:'On the Photonic tab, watch the lit row and column meet in the matrix cells.' },
+  { id:'thermo-landauer', scene:'thermo', unit:'Unit 6 · New ways to compute', title:'Landauer\'s limit: why the floor exists',
     goal:'explain Landauer\'s limit and why it matters for the future of computing.',
     sections:[
       { h:'Two kinds of cost', t:'Running a chip costs energy in two ways. Most of it is lost as {heat} because real circuits push current through resistance. That waste could in principle be engineered away. A much smaller cost is fundamental and cannot be removed.' },
@@ -162,5 +163,5 @@ const UNIT6 = [
       { q:'What is the main weakness of analog computing?', a:['Values drift with noise and errors build up', 'It is too slow', 'It cannot do multiplication'], correct:0 },
       { q:'How do real analog designs limit errors?', a:['Use few analog steps and let digital circuits handle exact work', 'Cool the chip to near absolute zero', 'Repeat every calculation with larger voltages'], correct:0 },
     ],
-    try:'On the Analog tab, watch how a stored value drifts over time.' },
+    try:'On the Analog tab, watch the signal height stand for a number, and the crossbar light up as a row and column meet.' },
 ];
